@@ -317,7 +317,6 @@ object MdmFileUtils {
             "ods" -> "application/vnd.oasis.opendocument.spreadsheet"
             "odp" -> "application/vnd.oasis.opendocument.presentation"
             "rtf" -> "application/rtf"
-            "torrent" -> "application/x-bittorrent"
             "ttf", "ttc" -> "font/ttf"
             "otf" -> "font/otf"
             "psd", "psb" -> "image/vnd.adobe.photoshop"
