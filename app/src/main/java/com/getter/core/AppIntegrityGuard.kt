@@ -17,7 +17,7 @@ data class IntegrityVerdict(
 
 object AppIntegrityGuard {
 
-    private const val EXPECTED_RELEASE_PACKAGE = "com.getter"
+    private const val EXPECTED_RELEASE_PACKAGE = "com.getter.me"
 
     fun verify(context: Context): IntegrityVerdict {
         val activeCerts = readSigningCertSha256List(context)
