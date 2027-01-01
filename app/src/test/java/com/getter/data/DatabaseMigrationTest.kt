@@ -22,9 +22,16 @@ class DatabaseMigrationTest {
     fun setUp() {
         upgraded = DriverManager.getConnection("jdbc:sqlite::memory:")
         fresh = DriverManager.getConnection("jdbc:sqlite::memory:")
-        val version = AppDatabase.MIGRATIONS.last().endVersion
-        val file = listOf("schemas", "app/schemas").map { File("$it/com.getter.data.AppDatabase/$version.json") }.first { it.isFile }
-        schema = JSONObject(file.readText()).getJSONObject("database")
+        // Start with the last pre-removal Room schema, then model the v12 entities.
+        val previousVersion = AppDatabase.MIGRATIONS.last().startVersion
+        val file = listOf("schemas", "app/schemas").map { File("$it/com.getter.data.AppDatabase/$previousVersion.json") }.first { it.isFile }
+        schema = JSONObject(file.readText()).getJSONObject("database").apply {
+            val oldEntities = getJSONArray("entities")
+            for (i in oldEntities.length() - 1 downTo 0) {
+                if (oldEntities.getJSONObject(i).getString("tableName") == "torrent_tasks") oldEntities.remove(i)
+            }
+            put("version", AppDatabase.MIGRATIONS.last().endVersion)
+        }
     }
 
     @After
@@ -102,7 +109,8 @@ class DatabaseMigrationTest {
             listOf(listOf("0", "25", "MAIN"), listOf("1", "15", "MAIN")),
             upgraded.rows("SELECT segmentIndex, downloadedBytes, trackType FROM download_segments ORDER BY segmentIndex")
         )
-        val expectedNew = setOf("index_torrent_tasks_status", "index_torrent_tasks_createdAt", "index_download_segments_taskId")
-        assertEquals(emptySet<String>(), expectedNew - indexes(upgraded).map { it[0] }.toSet())
+        val expectedIndexes = setOf("index_download_segments_taskId")
+        assertEquals(expectedIndexes, indexes(upgraded).map { it[0] }.toSet())
+        assertEquals(0, upgraded.rows("SELECT name FROM sqlite_master WHERE type = \"table\" AND name = \"torrent_tasks\"").size)
     }
 }
