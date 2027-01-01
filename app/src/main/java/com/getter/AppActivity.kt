@@ -28,10 +28,7 @@ import com.getter.core.UserPreferencesManager
 import com.getter.core.tr
 import com.getter.media.MediaRuntime
 import com.getter.service.DownloadForegroundService
-import com.getter.torrent.TorrentEngineManager
-import com.getter.torrent.TorrentFileHelper
 import com.getter.ui.GetterAppShell
-import com.getter.ui.IncomingTorrentRequest
 import com.getter.ui.NotificationCancelRequest
 import com.getter.ui.PreFlightRequest
 import com.getter.ui.theme.GetterTheme
@@ -44,7 +41,6 @@ import kotlinx.coroutines.launch
 
 class AppActivity : ComponentActivity() {
     private val _pendingSharedPreFlight = MutableStateFlow<PreFlightRequest?>(null)
-    private val _pendingTorrentRequest = MutableStateFlow<IncomingTorrentRequest?>(null)
     private val _pendingCancelRequest = MutableStateFlow<NotificationCancelRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,7 +52,6 @@ class AppActivity : ComponentActivity() {
 
         FileSafetyScanner.init(applicationContext)
         DownloadManagerCore.init(applicationContext)
-        TorrentEngineManager.init(applicationContext)
         com.getter.browser.BrowserDnsProxy.start()
         com.getter.media.MediaPreferences.init(this)
 
@@ -80,7 +75,6 @@ class AppActivity : ComponentActivity() {
             val customThemePrimaryHex by UserPreferencesManager.customThemePrimaryHex.collectAsStateWithLifecycle()
             val customPrimaryColor = remember(customThemePrimaryHex) { parseHexColor(customThemePrimaryHex) }
             val pendingShared by _pendingSharedPreFlight.asStateFlow().collectAsStateWithLifecycle()
-            val pendingTorrent by _pendingTorrentRequest.asStateFlow().collectAsStateWithLifecycle()
             val pendingCancel by _pendingCancelRequest.asStateFlow().collectAsStateWithLifecycle()
 
             GetterTheme(
@@ -94,8 +88,6 @@ class AppActivity : ComponentActivity() {
                         fontChoice = fontChoice,
                         incomingSharedRequest = pendingShared,
                         onConsumeSharedRequest = { _pendingSharedPreFlight.value = null },
-                        incomingTorrentRequest = pendingTorrent,
-                        onConsumeTorrentRequest = { _pendingTorrentRequest.value = null },
                         incomingCancelRequest = pendingCancel,
                         onConsumeCancelRequest = { _pendingCancelRequest.value = null }
                     )
@@ -146,7 +138,6 @@ class AppActivity : ComponentActivity() {
                     .ifEmpty {
                         listOfNotNull(
                             intent.getStringExtra(DownloadForegroundService.EXTRA_TASK_ID)
-                                ?.takeIf { !it.startsWith("torrent:") }
                         )
                     }
                 if (ids.isNotEmpty()) {
@@ -158,45 +149,21 @@ class AppActivity : ComponentActivity() {
                 val uri = intent.data ?: return
                 val uriStr = uri.toString()
                 val mime = intent.type.orEmpty()
-                when {
-                    uri.scheme.equals("magnet", ignoreCase = true) || TorrentFileHelper.isMagnetUri(uriStr) -> {
-                        _pendingTorrentRequest.value = IncomingTorrentRequest(magnetOrUrl = uriStr)
-                    }
-                    mime.equals("application/x-bittorrent", ignoreCase = true) ||
-                        uri.scheme.equals("content", ignoreCase = true) ||
-                        uri.scheme.equals("file", ignoreCase = true) ||
-                        uriStr.endsWith(".torrent", ignoreCase = true) -> {
-                        if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) {
-                            _pendingTorrentRequest.value = IncomingTorrentRequest(magnetOrUrl = uriStr)
-                        } else {
-                            _pendingTorrentRequest.value = IncomingTorrentRequest(contentUri = uri)
-                        }
-                    }
-                    uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true) -> {
-                        _pendingSharedPreFlight.value = PreFlightRequest(url = uriStr)
-                    }
+                if (uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true)) {
+                    _pendingSharedPreFlight.value = PreFlightRequest(url = uriStr)
                 }
             }
             Intent.ACTION_SEND -> {
                 if (intent.type == "text/plain") {
                     val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
                     val sharedSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.takeIf { it.isNotBlank() }
-                    val magnet = TorrentFileHelper.extractMagnetFromText(sharedText)
-                    if (!magnet.isNullOrBlank()) {
-                        _pendingTorrentRequest.value = IncomingTorrentRequest(magnetOrUrl = magnet)
-                        return
-                    }
                     val candidateUrl = MdmFileUtils.extractAllHttpUrlsFromText(sharedText).firstOrNull()
                         ?: MdmFileUtils.extractCandidateHttpUrlFromText(sharedText)
                     if (!candidateUrl.isNullOrBlank()) {
-                        if (TorrentFileHelper.isTorrentUrl(candidateUrl)) {
-                            _pendingTorrentRequest.value = IncomingTorrentRequest(magnetOrUrl = candidateUrl)
-                        } else {
-                            _pendingSharedPreFlight.value = PreFlightRequest(
-                                url = candidateUrl,
-                                suggestedName = sharedSubject
-                            )
-                        }
+                        _pendingSharedPreFlight.value = PreFlightRequest(
+                            url = candidateUrl,
+                            suggestedName = sharedSubject
+                        )
                     }
                 }
             }
