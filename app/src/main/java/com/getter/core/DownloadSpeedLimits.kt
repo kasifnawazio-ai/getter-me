@@ -19,13 +19,18 @@ fun DownloadManagerCore.effectiveGlobalSpeedLimitKbps(): Int {
     }
 }
 
+private fun shouldApplyGlobalLimitChange(currentKbps: Int, targetKbps: Int): Boolean = when {
+    currentKbps == targetKbps -> false
+    currentKbps <= 0 || targetKbps <= 0 -> true
+    targetKbps < currentKbps -> true
+    else -> (targetKbps - currentKbps) * 100 >= currentKbps * 2
+}
+
 fun DownloadManagerCore.refreshDynamicRateLimits() {
     val effectiveKbps = effectiveGlobalSpeedLimitKbps()
-    val torrentsActive = effectiveKbps > 0 &&
-        runCatching { com.getter.torrent.TorrentEngineManager.hasActiveTorrentDownloads() }.getOrDefault(false)
-    val target = BandwidthCoordinator.directLimitKbps(effectiveKbps, torrentsActive)
+    val target = effectiveKbps
     val current = globalTokenBucket.getRateKbps()
-    if (BandwidthCoordinator.shouldApplyLimit(current, target)) {
+    if (shouldApplyGlobalLimitChange(current, target)) {
         globalTokenBucket.setRateKbps(target, keepPacing = current > 0)
     }
 }
