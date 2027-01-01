@@ -35,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandMore
@@ -269,32 +270,36 @@ internal fun SettingsScreen(
             onDismiss = { showLanguageDialog = false }
         )
     }
-    var expandedKeysCsv by rememberSaveable { mutableStateOf("") }
+    var selectedSectionKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val allSectionKeys = remember {
-        listOf(
-            "appearance",
-            "downloads",
-            "data_speed",
-            "background_safety",
-            "storage",
-            "backup",
-            "media",
-            "torrents",
-            "search_sources",
-            "advanced",
-            "about_updates"
-        )
-    }
-    val expandedSet = remember(expandedKeysCsv) {
-        expandedKeysCsv.split(',').filter { it.isNotBlank() }.toSet()
-    }
-    val allExpanded = allSectionKeys.all { it in expandedSet }
-
-    fun toggleSection(key: String) {
+    fun openSettingsSection(key: String) {
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        val next = if (key in expandedSet) expandedSet - key else expandedSet + key
-        expandedKeysCsv = next.joinToString(",")
+        selectedSectionKey = key
+    }
+
+    androidx.activity.compose.BackHandler(enabled = selectedSectionKey != null) {
+        selectedSectionKey = null
+    }
+
+    val settingsListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(selectedSectionKey) {
+        settingsListState.scrollToItem(0)
+    }
+
+    val selectedSectionTitle = when (selectedSectionKey) {
+        "appearance" -> tr("Appearance")
+        "downloads" -> tr("Downloads & Queue")
+        "data_speed" -> tr("Data Saver & Turbo Speed")
+        "background_safety" -> tr("Background & Safety")
+        "storage" -> tr("Storage")
+        "backup" -> tr("Backup & Restore")
+        "media" -> tr("Media Downloads")
+        "torrents" -> tr("Torrents")
+        "search_sources" -> tr("Search Sources")
+        "logins" -> tr("Website Logins")
+        "advanced" -> tr("Network, Schedule & Advanced")
+        "about_updates" -> tr("About & App Updates")
+        else -> tr("Settings")
     }
 
     val defaultFolderPicker = rememberLauncherForActivityResult(
@@ -392,6 +397,7 @@ internal fun SettingsScreen(
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
+            state = settingsListState,
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxSize()
@@ -404,39 +410,37 @@ internal fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = tr("Settings"),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
+                    if (selectedSectionKey != null) {
+                        TextButton(
+                            onClick = { selectedSectionKey = null },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(tr("Back"), fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
-                    TextButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            expandedKeysCsv = if (allExpanded) "" else allSectionKeys.joinToString(",")
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = if (allExpanded) tr("Collapse all") else tr("Expand all"),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                    Text(
+                        text = if (selectedSectionKey == null) tr("Settings") else selectedSectionTitle,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 
             item(key = "settings_support_card") {
+                if (selectedSectionKey == null) {
                 SettingsTopSupportCard(onOpenDonateDialog = onOpenSupportDonateDialog)
+            
+                }
             }
 
             item(key = "settings_quick_access") {
+                if (selectedSectionKey == null) {
                 Card(
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -564,23 +568,33 @@ internal fun SettingsScreen(
                         CategoryFoldersRow()
                     }
                 }
+            
+                }
             }
 
             item(key = "label_general") {
+                if (selectedSectionKey == null) {
                 SettingsSectionLabel(tr("GENERAL"))
+            
+                }
             }
 
             item(key = "sec_language") {
+                if (selectedSectionKey == null) {
                 LanguageSettingsRow(onClick = { showLanguageDialog = true })
+            
+                }
             }
 
             item(key = "sec_appearance") {
+                if (selectedSectionKey == null || selectedSectionKey == "appearance") {
                 SettingsAccordionCard(
                     title = tr("Appearance"),
                     subtitle = "${themeSummary()} · ${fontChoice.displayName}",
                     icon = Icons.Default.Palette,
-                    expanded = "appearance" in expandedSet,
-                    onToggle = { toggleSection("appearance") }
+                    expanded = selectedSectionKey == "appearance",
+                    onToggle = { openSettingsSection("appearance") },
+                    showHeader = selectedSectionKey == null
                 ) {
                     ThemePicker()
 
@@ -698,15 +712,19 @@ internal fun SettingsScreen(
                         }
                     )
                 }
+            
+                }
             }
 
             item(key = "sec_downloads") {
+                if (selectedSectionKey == null || selectedSectionKey == "downloads") {
                 SettingsAccordionCard(
                     title = tr("Downloads & Queue"),
                     subtitle = tr("{0} connections · {1} at once", maxConnections, maxConcurrentDownloads),
                     icon = Icons.Default.Download,
-                    expanded = "downloads" in expandedSet,
-                    onToggle = { toggleSection("downloads") }
+                    expanded = selectedSectionKey == "downloads",
+                    onToggle = { openSettingsSection("downloads") },
+                    showHeader = selectedSectionKey == null
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -824,15 +842,19 @@ internal fun SettingsScreen(
                         }
                     }
                 }
+            
+                }
             }
 
             item(key = "sec_data_speed") {
+                if (selectedSectionKey == null || selectedSectionKey == "data_speed") {
                 SettingsAccordionCard(
                     title = tr("Data Saver & Turbo Speed"),
                     subtitle = dataSpeedSummary,
                     icon = Icons.Default.Speed,
-                    expanded = "data_speed" in expandedSet,
-                    onToggle = { toggleSection("data_speed") }
+                    expanded = selectedSectionKey == "data_speed",
+                    onToggle = { openSettingsSection("data_speed") },
+                    showHeader = selectedSectionKey == null
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         DataSaverSettingsCard(
@@ -863,15 +885,19 @@ internal fun SettingsScreen(
                         )
                     }
                 }
+            
+                }
             }
 
             item(key = "sec_background_safety") {
+                if (selectedSectionKey == null || selectedSectionKey == "background_safety") {
                 SettingsAccordionCard(
                     title = tr("Background & Safety"),
                     subtitle = backgroundSafetySummary,
                     icon = Icons.Default.Shield,
-                    expanded = "background_safety" in expandedSet,
-                    onToggle = { toggleSection("background_safety") }
+                    expanded = selectedSectionKey == "background_safety",
+                    onToggle = { openSettingsSection("background_safety") },
+                    showHeader = selectedSectionKey == null
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         BackgroundReliabilitySettingsCard(
@@ -901,55 +927,74 @@ internal fun SettingsScreen(
                         )
                     }
                 }
+            
+                }
             }
 
             item(key = "sec_storage") {
+                if (selectedSectionKey == null || selectedSectionKey == "storage") {
                 SettingsAccordionCard(
                     title = tr("Storage"),
                     subtitle = com.getter.ui.components.storageSettingsSummary(),
                     icon = Icons.Default.Storage,
-                    expanded = "storage" in expandedSet,
-                    onToggle = { toggleSection("storage") }
+                    expanded = selectedSectionKey == "storage",
+                    onToggle = { openSettingsSection("storage") },
+                    showHeader = selectedSectionKey == null
                 ) {
                     com.getter.ui.components.StorageSettingsPanel()
+                }
+            
                 }
             }
 
             item(key = "sec_backup") {
+                if (selectedSectionKey == null || selectedSectionKey == "backup") {
                 SettingsAccordionCard(
                     title = tr("Backup & Restore"),
                     subtitle = tr("Save your settings and lists, or bring them back"),
                     icon = Icons.Default.SettingsBackupRestore,
-                    expanded = "backup" in expandedSet,
-                    onToggle = { toggleSection("backup") }
+                    expanded = selectedSectionKey == "backup",
+                    onToggle = { openSettingsSection("backup") },
+                    showHeader = selectedSectionKey == null
                 ) {
                     com.getter.ui.components.BackupSettingsPanel()
+                }
+            
                 }
             }
 
             item(key = "label_power_user") {
+                if (selectedSectionKey == null) {
                 SettingsSectionLabel(tr("POWER USER"))
+            
+                }
             }
 
             item(key = "sec_media") {
+                if (selectedSectionKey == null || selectedSectionKey == "media") {
                 SettingsAccordionCard(
                     title = tr("Media Downloads"),
                     subtitle = com.getter.ui.components.mediaSettingsSummary(),
                     icon = Icons.Default.VideoLibrary,
-                    expanded = "media" in expandedSet,
-                    onToggle = { toggleSection("media") }
+                    expanded = selectedSectionKey == "media",
+                    onToggle = { openSettingsSection("media") },
+                    showHeader = selectedSectionKey == null
                 ) {
                     com.getter.ui.components.MediaSettingsPanel()
+                }
+            
                 }
             }
 
             item(key = "sec_torrents") {
+                if (selectedSectionKey == null || selectedSectionKey == "torrents") {
                 SettingsAccordionCard(
                     title = tr("Torrents"),
                     subtitle = torrentsSummary,
                     icon = Icons.Default.Hub,
-                    expanded = "torrents" in expandedSet,
-                    onToggle = { toggleSection("torrents") }
+                    expanded = selectedSectionKey == "torrents",
+                    onToggle = { openSettingsSection("torrents") },
+                    showHeader = selectedSectionKey == null
                 ) {
                     TorrentSettingsCard(
                         maxDownloadKbps = torrentMaxDownloadKbps,
@@ -985,31 +1030,43 @@ internal fun SettingsScreen(
                         onClearDhtState = onClearDhtState
                     )
                 }
+            
+                }
             }
 
             item(key = "sec_search_sources") {
-                SearchSourcesCard(expanded = "search_sources" in expandedSet, onToggle = { toggleSection("search_sources") })
+                if (selectedSectionKey == null || selectedSectionKey == "search_sources") {
+                SearchSourcesCard(expanded = selectedSectionKey == "search_sources", onToggle = { openSettingsSection("search_sources") },
+                    showHeader = selectedSectionKey == null)
+            
+                }
             }
 
             item(key = "sec_logins") {
+                if (selectedSectionKey == null || selectedSectionKey == "logins") {
                 SettingsAccordionCard(
                     title = tr("Website Logins"),
                     subtitle = tr("Usernames and passwords for servers that ask for them"),
                     icon = Icons.Default.Key,
-                    expanded = "logins" in expandedSet,
-                    onToggle = { toggleSection("logins") }
+                    expanded = selectedSectionKey == "logins",
+                    onToggle = { openSettingsSection("logins") },
+                    showHeader = selectedSectionKey == null
                 ) {
                     com.getter.ui.components.SiteLoginsPanel()
+                }
+            
                 }
             }
 
             item(key = "sec_advanced") {
+                if (selectedSectionKey == null || selectedSectionKey == "advanced") {
                 SettingsAccordionCard(
                     title = tr("Network, Schedule & Advanced"),
                     subtitle = advancedSummary,
                     icon = Icons.Default.Tune,
-                    expanded = "advanced" in expandedSet,
-                    onToggle = { toggleSection("advanced") }
+                    expanded = selectedSectionKey == "advanced",
+                    onToggle = { openSettingsSection("advanced") },
+                    showHeader = selectedSectionKey == null
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Card(
@@ -1053,9 +1110,12 @@ internal fun SettingsScreen(
                         )
                     }
                 }
+            
+                }
             }
 
             item(key = "sec_about_updates") {
+                if (selectedSectionKey == null || selectedSectionKey == "about_updates") {
                 val aboutSubtitle = when (appUpdateState) {
                     is AppUpdateState.Available -> tr("Update ready: v{0}", appUpdateState.release.versionName)
                     is AppUpdateState.ReadyToInstall -> tr("Ready to install: v{0}", appUpdateState.release.versionName)
@@ -1067,8 +1127,9 @@ internal fun SettingsScreen(
                     title = tr("About & App Updates"),
                     subtitle = aboutSubtitle,
                     icon = Icons.Default.SystemUpdate,
-                    expanded = "about_updates" in expandedSet,
-                    onToggle = { toggleSection("about_updates") }
+                    expanded = selectedSectionKey == "about_updates",
+                    onToggle = { openSettingsSection("about_updates") },
+                    showHeader = selectedSectionKey == null
                 ) {
                     AboutUpdatesSettingsCard(
                         autoCheckAppUpdates = autoCheckAppUpdates,
@@ -1079,13 +1140,15 @@ internal fun SettingsScreen(
                         onOpenUpdateDialog = onOpenAppUpdateDialog
                     )
                 }
+            
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SearchSourcesCard(expanded: Boolean, onToggle: () -> Unit) {
+private fun SearchSourcesCard(expanded: Boolean, onToggle: () -> Unit, showHeader: Boolean) {
     val sources: SourcesModel = viewModel()
     val added by AddedSources.items.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -1095,7 +1158,8 @@ private fun SearchSourcesCard(expanded: Boolean, onToggle: () -> Unit) {
         subtitle = if (added.isEmpty()) tr("Add torrent sites to the Search tab") else added.joinToString(", ") { it.displayName },
         icon = Icons.Default.Extension,
         expanded = expanded,
-        onToggle = onToggle
+        onToggle = onToggle,
+        showHeader = showHeader
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { SourcesList(sources) }
     }
@@ -1152,97 +1216,77 @@ private fun SettingsAccordionCard(
     icon: ImageVector,
     expanded: Boolean,
     onToggle: () -> Unit,
+    showHeader: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        label = "settings_accordion_chevron"
-    )
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (expanded) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggle)
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (expanded) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    modifier = Modifier.size(38.dp)
+            if (showHeader) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onToggle)
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = if (expanded) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
-                            modifier = Modifier.size(20.dp)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
-                Icon(
-                    imageVector = Icons.Default.ExpandMore,
-                    contentDescription = if (expanded) tr("Collapse {0}", title) else tr("Expand {0}", title),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .rotate(chevronRotation)
-                )
             }
 
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
+            if (expanded) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
+                        .padding(start = 14.dp, end = 14.dp, top = if (showHeader) 0.dp else 14.dp, bottom = 14.dp)
                 ) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(bottom = 12.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
+                    if (showHeader) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(bottom = 12.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                    }
                     content()
                 }
             }
