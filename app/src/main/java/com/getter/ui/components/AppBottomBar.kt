@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.getter.ui.navigation.AppDestination
 import com.getter.ui.navigation.NavDestinationIcon
 
-/** The tabs at the bottom of a phone held upright. */
+/** The three primary destinations in their intended left-to-right order. */
 @Composable
 fun AppBottomBar(
     selected: AppDestination,
@@ -59,13 +59,12 @@ fun AppBottomBar(
                             onClick = { onSelect(destination) }
                         )
                 ) {
-                    val background by animateColorAsState(tabBackground(destination, isSelected), label = "tab_background")
-                    val tint by animateColorAsState(tabTint(destination, isSelected), label = "tab_tint")
-                    val isSearch = destination == AppDestination.SEARCH
+                    val background by animateColorAsState(tabBackground(isSelected), label = "tab_background")
+                    val tint by animateColorAsState(tabTint(isSelected), label = "tab_tint")
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(width = if (isSearch) 64.dp else 52.dp, height = if (isSearch) 42.dp else 34.dp)
+                            .size(width = 52.dp, height = 38.dp)
                             .clip(CircleShape)
                             .background(background)
                     ) {
@@ -77,17 +76,12 @@ fun AppBottomBar(
     }
 }
 
-/** Search keeps a quiet tile and a coloured icon while another tab is open, so it is easy to find. */
 @Composable
-internal fun tabBackground(destination: AppDestination, isSelected: Boolean): Color = when {
-    isSelected -> MaterialTheme.colorScheme.primaryContainer
-    destination == AppDestination.SEARCH -> MaterialTheme.colorScheme.surfaceContainerHighest
-    else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f)
-}
+internal fun tabBackground(isSelected: Boolean): Color =
+    if (isSelected) MaterialTheme.colorScheme.primaryContainer
+    else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f)
 
 @Composable
-internal fun tabTint(destination: AppDestination, isSelected: Boolean): Color = when {
-    isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-    destination == AppDestination.SEARCH -> MaterialTheme.colorScheme.primary
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
-}
+internal fun tabTint(isSelected: Boolean): Color =
+    if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurfaceVariant
