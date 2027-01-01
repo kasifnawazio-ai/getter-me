@@ -2721,7 +2721,6 @@ fun AddDownloadUrlDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
             }
         },
         confirmButton = {
