@@ -483,7 +483,7 @@ fun GetterAppShell(
             },
             floatingActionButton = {
                 AnimatedVisibility(
-                    visible = floatingAddButton && currentDestination == AppDestination.DOWNLOADS
+                    visible = floatingAddButton && currentDestination == AppDestination.DOWNLOADS,
                     enter = fadeIn() + scaleIn(initialScale = 0.88f),
                     exit = fadeOut() + scaleOut(targetScale = 0.88f)
                 ) {
