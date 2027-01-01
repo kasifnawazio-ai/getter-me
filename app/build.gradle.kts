@@ -216,8 +216,6 @@ dependencies {
 
     implementation(libs.androidx.webkit)
 
-    implementation(libs.jsoup)
-    implementation(libs.snakeyaml.engine)
 
 
     implementation(libs.youtubedl.android)
