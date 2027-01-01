@@ -148,7 +148,6 @@ class AppActivity : ComponentActivity() {
             Intent.ACTION_VIEW -> {
                 val uri = intent.data ?: return
                 val uriStr = uri.toString()
-                val mime = intent.type.orEmpty()
                 if (uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true)) {
                     _pendingSharedPreFlight.value = PreFlightRequest(url = uriStr)
                 }
