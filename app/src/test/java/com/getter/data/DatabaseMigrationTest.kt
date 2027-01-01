@@ -111,6 +111,6 @@ class DatabaseMigrationTest {
         )
         val expectedIndexes = setOf("index_download_segments_taskId")
         assertEquals(expectedIndexes, indexes(upgraded).map { it[0] }.toSet())
-        assertEquals(0, upgraded.rows("SELECT name FROM sqlite_master WHERE type = \"table\" AND name = \"torrent_tasks\"").size)
+        assertEquals(0, upgraded.rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'torrent_tasks'").size)
     }
 }
