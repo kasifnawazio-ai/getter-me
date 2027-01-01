@@ -84,7 +84,6 @@ object FileSafetyScanner {
     private const val TAIL_READ_BYTES = 16_384
     private const val MAX_ZIP_ENTRIES_INSPECTED = 25_000
     private const val MAX_PDF_SCAN_BYTES = 2 * 1024 * 1024
-    private const val MAX_TORRENT_FILES_INSPECTED = 300
     private const val MAX_FINDINGS_PER_REPORT = 25
     private val PDF_JS_REGEX = Regex("""/JS(?:\s|[\(<]|$)""")
     private val PDF_AA_REGEX = Regex("""/AA(?:\s|<<|\[|$)""")
@@ -168,8 +167,6 @@ object FileSafetyScanner {
     val scanReports: StateFlow<Map<String, FileScanReport>> = _scanReports.asStateFlow()
 
     fun downloadKey(taskId: String): String = "dl:$taskId"
-
-    fun torrentKey(infoHash: String): String = "torrent:${infoHash.trim().lowercase(Locale.ROOT)}"
 
     fun init(context: Context) {
         if (initialized) return
@@ -288,30 +285,6 @@ object FileSafetyScanner {
                 } finally {
                     workDir.deleteRecursively()
                 }
-                publishReport(report)
-            }
-        }
-    }
-
-    fun scanTorrentAsync(
-        context: Context,
-        infoHash: String,
-        savePath: String,
-        torrentName: String,
-        explicitFilePaths: List<String> = emptyList()
-    ) {
-        init(context)
-        val key = torrentKey(infoHash)
-        publishScanningState(key, torrentName)
-        scope.launch {
-            scanSemaphore.withPermit {
-                val report = scanTorrentFilesInternal(
-                    context = context.applicationContext,
-                    key = key,
-                    savePath = savePath,
-                    torrentName = torrentName,
-                    explicitFilePaths = explicitFilePaths
-                )
                 publishReport(report)
             }
         }
@@ -439,132 +412,6 @@ object FileSafetyScanner {
             scanDurationMs = elapsedMs(startNs),
             scannedAtMs = System.currentTimeMillis()
         )
-    }
-
-    private fun scanTorrentFilesInternal(
-        context: Context,
-        key: String,
-        savePath: String,
-        torrentName: String,
-        explicitFilePaths: List<String>
-    ): FileScanReport {
-        val startNs = System.nanoTime()
-        val allFindings = mutableListOf<SafetyFinding>()
-        var scannedCount = 0
-        var flaggedFilesCount = 0
-
-        try {
-            val candidateFiles = collectTorrentFiles(savePath, torrentName, explicitFilePaths)
-            if (candidateFiles.isEmpty()) {
-                return FileScanReport(
-                    key = key,
-                    targetName = torrentName,
-                    verdict = SafetyVerdict.CAUTION,
-                    summary = "No downloaded torrent files found on disk yet.",
-                    findings = listOf(
-                        SafetyFinding(
-                            severity = FindingSeverity.INFO,
-                            title = "No files on disk",
-                            detail = "Wait until torrent files finish writing to storage, then tap Re-scan."
-                        )
-                    ),
-                    scannedFilesCount = 0,
-                    flaggedFilesCount = 0,
-                    scanDurationMs = elapsedMs(startNs)
-                )
-            }
-
-            val prioritized = candidateFiles
-                .sortedByDescending { fileRiskPriority(it) }
-                .take(MAX_TORRENT_FILES_INSPECTED)
-
-            for (file in prioritized) {
-                val fileFindings = mutableListOf<SafetyFinding>()
-                runCatching {
-                    inspectFile(
-                        context = context,
-                        file = file,
-                        logicalName = file.name,
-                        mimeType = null,
-                        outFindings = fileFindings
-                    )
-                }
-                scannedCount++
-                val fileVerdict = computeVerdict(fileFindings)
-                if (fileVerdict == SafetyVerdict.CAUTION || fileVerdict == SafetyVerdict.DANGEROUS) {
-                    flaggedFilesCount++
-                }
-                // All of them: the report is shortened below, once the worst ones are at the top.
-                allFindings.addAll(fileFindings)
-            }
-        } catch (t: Throwable) {
-            Log.w(TAG, "Torrent scan error for $torrentName: ${t.message}")
-        }
-
-        val sortedFindings = allFindings
-            .sortedByDescending { it.severity.ordinal }
-            .take(MAX_FINDINGS_PER_REPORT)
-        val verdict = computeVerdict(sortedFindings)
-        val summary = buildSummary(verdict, sortedFindings, scannedFiles = scannedCount, flaggedFiles = flaggedFilesCount)
-
-        return FileScanReport(
-            key = key,
-            targetName = torrentName,
-            verdict = verdict,
-            summary = summary,
-            findings = sortedFindings,
-            scannedFilesCount = scannedCount,
-            flaggedFilesCount = flaggedFilesCount,
-            scanDurationMs = elapsedMs(startNs),
-            scannedAtMs = System.currentTimeMillis()
-        )
-    }
-
-    private fun collectTorrentFiles(
-        savePath: String,
-        torrentName: String,
-        explicitFilePaths: List<String>
-    ): List<File> {
-        val result = LinkedHashMap<String, File>()
-        for (raw in explicitFilePaths) {
-            val f = File(raw)
-            if (f.exists() && f.isFile && !f.name.endsWith(".parts", ignoreCase = true)) {
-                result[f.absolutePath] = f
-            }
-        }
-        if (result.isNotEmpty()) return result.values.toList()
-
-        val root = File(savePath)
-        val namedTarget = File(root, torrentName)
-        val scanRoot = when {
-            namedTarget.exists() -> namedTarget
-            root.exists() -> root
-            else -> return emptyList()
-        }
-
-        if (scanRoot.isFile) {
-            return listOf(scanRoot)
-        }
-
-        scanRoot.walkTopDown()
-            .maxDepth(6)
-            .filter { it.isFile && !it.name.endsWith(".parts", ignoreCase = true) }
-            .take(MAX_TORRENT_FILES_INSPECTED * 2)
-            .forEach { f -> result[f.absolutePath] = f }
-
-        return result.values.toList()
-    }
-
-    private fun fileRiskPriority(file: File): Int {
-        val ext = file.extension.lowercase(Locale.ROOT)
-        return when {
-            ext == "apk" -> 100
-            ext in HIGH_RISK_EXEC_EXTENSIONS -> 95
-            ext in SCRIPT_OR_TEXT_EXTENSIONS -> 80
-            ext in ZIP_LIKE_EXTENSIONS -> 70
-            ext == "pdf" -> 60
-            else -> 10
-        }
     }
 
     private fun inspectFile(
