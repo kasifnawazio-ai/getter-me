@@ -19,10 +19,6 @@ import com.getter.core.sanitizeFileName
 import com.getter.data.AppDatabase
 import com.getter.data.DownloadTaskEntity
 import com.getter.media.MediaPreferences
-import com.getter.search.added.AddedSources
-import com.getter.torrent.TorrentEngineManager
-import com.getter.torrent.TorrentStatusState
-import com.getter.torrent.resolveWritableTorrentDir
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -30,10 +26,8 @@ import kotlinx.coroutines.withContext
 
 /** What a restore added. Things that were already here are not counted. */
 internal class RestoreResult(
-    val sources: Int,
     val bookmarks: Int,
     val downloads: Int,
-    val torrents: Int,
     /** The backup's download folder can't be used on this phone. */
     val folderLeftOut: Boolean
 )
@@ -72,18 +66,13 @@ internal object BackupManager {
 
     private suspend fun collect(context: Context): Backup {
         val db = AppDatabase.getInstance(context)
-        AddedSources.load(context)
         SiteLogins.load()
         return Backup(
             createdAt = System.currentTimeMillis(),
             settings = read(appSettings(context), BackupSettings.app),
             mediaSettings = read(mediaSettings(context), BackupSettings.media),
-            sources = AddedSources.items.value.map { BackupSource(it, AddedSources.siteFileText(context, it)) },
             bookmarks = TabManager.savedBookmarks(context),
             downloads = db.downloadDao().getAllTasksOnce(),
-            torrents = db.torrentDao().getAllTorrentsOnce().map { torrent ->
-                BackupTorrent(torrent, torrent.torrentFilePath?.let { path -> runCatching { File(path).readBytes() }.getOrNull() })
-            },
             logins = SiteLogins.saved.value
         )
     }
@@ -94,8 +83,6 @@ internal object BackupManager {
      */
     suspend fun restore(context: Context, backup: Backup): RestoreResult = withContext(Dispatchers.IO) {
         DownloadManagerCore.awaitTaskListLoaded()
-        TorrentEngineManager.init(context)
-        TorrentEngineManager.awaitInitialized()
 
         val folderFits = canUseFolder(context, backup)
         // The lists come first: if one of them fails, the settings are still the old ones.
@@ -103,8 +90,6 @@ internal object BackupManager {
         val ownFolders = savedFolders.filterValues { canUseFolder(context, it.path, it.treeUri) }
             .mapValues { (_, folder) -> folder.copy(path = folder.path?.takeUnless { isPrivate(context, it) }) }
         val downloads = addDownloads(context, backup, folderFits, ownFolders)
-        val torrents = addTorrents(context, backup)
-        val sources = addSources(context, backup)
         val bookmarks = TabManager.addSavedBookmarks(context, backup.bookmarks)
         SiteLogins.addMissing(backup.logins)
 
@@ -117,7 +102,7 @@ internal object BackupManager {
             listOfNotNull(SaveFolders.encode(ownFolders)?.let { UserPreferencesManager.KEY_CATEGORY_FOLDERS to it })
         write(appSettings(context), settings, BackupSettings.app.keys - kept)
         write(mediaSettings(context), backup.mediaSettings, BackupSettings.media.keys)
-        RestoreResult(sources, bookmarks, downloads, torrents, folderLeftOut = !folderFits || ownFolders.size < savedFolders.size)
+        RestoreResult(bookmarks, downloads, folderLeftOut = !folderFits || ownFolders.size < savedFolders.size)
     }
 
     fun restart(context: Context) {
@@ -228,40 +213,5 @@ internal object BackupManager {
         }
     }
 
-    private suspend fun addTorrents(context: Context, backup: Backup): Int {
-        val dao = AppDatabase.getInstance(context).torrentDao()
-        val here = dao.getAllTorrentsOnce().mapTo(HashSet()) { it.infoHash }
-        var added = 0
-        for (saved in backup.torrents) {
-            val torrent = saved.torrent
-            if (!here.add(torrent.infoHash)) continue
-            if (isPrivate(context, torrent.savePath)) continue
-            val file = saved.torrentFile?.let { bytes ->
-                File(TorrentEngineManager.metaDir(), "${torrent.infoHash}.torrent").apply { writeBytes(bytes) }
-            }
-            val isDone = torrent.status == TorrentStatusState.COMPLETED.name
-            dao.upsertTorrent(
-                torrent.copy(
-                    torrentFilePath = file?.absolutePath,
-                    savePath = if (isDone) torrent.savePath else TorrentEngineManager.resolveWritableTorrentDir(torrent.savePath).absolutePath,
-                    destinationTreeUri = torrent.destinationTreeUri?.takeIf { canUseTree(context, it) }
-                )
-            )
-            added++
-        }
-        return added
-    }
 
-    private fun addSources(context: Context, backup: Backup): Int {
-        AddedSources.load(context)
-        val here = AddedSources.items.value.associateBy { it.key }
-        var added = 0
-        for (saved in backup.sources) {
-            val own = here[saved.source.key]
-            val bringsKey = own != null && own.apiKey.isEmpty() && saved.source.apiKey.isNotEmpty()
-            if (own != null && !bringsKey) continue
-            if (AddedSources.restore(context, saved.source, saved.siteFile)) added++
-        }
-        return added
-    }
 }
