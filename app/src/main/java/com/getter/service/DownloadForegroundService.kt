@@ -25,10 +25,6 @@ import com.getter.core.DownloadStatus
 import com.getter.core.DownloadTask
 import com.getter.core.SystemFileIntegration
 import com.getter.core.UserPreferencesManager
-import com.getter.torrent.TorrentEngineManager
-import com.getter.torrent.TorrentStatusState
-import com.getter.torrent.TorrentTask
-import com.getter.torrent.onNetworkOrPolicyChanged
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,7 +32,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -224,86 +219,6 @@ class DownloadForegroundService : Service() {
             }
         }
 
-        fun postTorrentCompletionNotification(
-            context: Context,
-            infoHash: String,
-            title: String,
-            sizeBytes: Long,
-            filePath: String?,
-            mimeType: String?
-        ) {
-            val appCtx = context.applicationContext
-            runCatching {
-                ensureNotificationChannels(appCtx)
-                if (!NotificationManagerCompat.from(appCtx).areNotificationsEnabled()) return
-                val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-
-                val key = "torrent:$infoHash"
-                val notifId = 5000 + (key.hashCode() and 0x7FFF)
-                val appIntent = Intent(appCtx, AppActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                }
-                val openChooserIntent = filePath?.let {
-                    SystemFileIntegration.buildOpenFileChooserIntent(
-                        context = appCtx,
-                        filePath = it,
-                        mimeType = mimeType ?: "*/*",
-                        title = title
-                    )
-                }
-                val shareChooserIntent = filePath?.let {
-                    SystemFileIntegration.buildShareFileChooserIntent(
-                        context = appCtx,
-                        filePath = it,
-                        mimeType = mimeType ?: "*/*",
-                        title = title
-                    )
-                }
-                val contentPendingIntent = PendingIntent.getActivity(
-                    appCtx,
-                    50_000 + (key.hashCode() and 0x3FFF),
-                    openChooserIntent ?: appIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                val builder = NotificationCompat.Builder(appCtx, CHANNEL_COMPLETED_ID)
-                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle(title)
-                    .setContentText(tr("Download complete · {0}", formatBytes(sizeBytes)))
-                    .setSubText(tr("Torrent"))
-                    .setAutoCancel(true)
-                    .setOnlyAlertOnce(true)
-                    .setCategory(NotificationCompat.CATEGORY_STATUS)
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                    .setContentIntent(contentPendingIntent)
-                if (openChooserIntent != null) {
-                    builder.addAction(
-                        android.R.drawable.ic_menu_view,
-                        tr("Open"),
-                        PendingIntent.getActivity(
-                            appCtx,
-                            10_000 + (key.hashCode() and 0x3FFF),
-                            openChooserIntent,
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                        )
-                    )
-                }
-                if (shareChooserIntent != null) {
-                    builder.addAction(
-                        android.R.drawable.ic_menu_share,
-                        tr("Share"),
-                        PendingIntent.getActivity(
-                            appCtx,
-                            30_000 + (key.hashCode() and 0x3FFF),
-                            shareChooserIntent,
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                        )
-                    )
-                }
-                nm.notify(notifId, builder.build())
-            }
-        }
-
         private fun formatSpeed(bytesPerSec: Long): String {
             if (bytesPerSec <= 0L) return "0 KB/s"
             val kb = bytesPerSec / 1024.0
@@ -374,7 +289,6 @@ class DownloadForegroundService : Service() {
         super.onCreate()
         isRunning = true
         DownloadManagerCore.init(applicationContext)
-        TorrentEngineManager.init(applicationContext)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         ensureNotificationChannels(applicationContext)
         observeDownloadState()
@@ -405,7 +319,6 @@ class DownloadForegroundService : Service() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             withTimeoutOrNull(TIMEOUT_PAUSE_BUDGET_MS) {
                 runCatching { DownloadManagerCore.pauseForTimeLimitSuspend() }
-                runCatching { TorrentEngineManager.pauseForTimeLimitSuspend() }
             }
             withContext(Dispatchers.Main) { finish.run() }
         }
@@ -413,9 +326,8 @@ class DownloadForegroundService : Service() {
     }
 
     private fun finishAfterTimeout() {
-        runCatching { TorrentEngineManager.saveDhtSessionState() }
         releaseHardwareLocks()
-        // Read after the pauses finished. Anything still active means the wait ran out; it is being paused.
+        // Read after the pause finishes. Any transfer still active means the timeout budget was exhausted.
         val pausedTasks = DownloadManagerCore.activeDownloads.value.mapNotNull {
             when (it.status) {
                 DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED, DownloadStatus.MERGING ->
@@ -424,20 +336,10 @@ class DownloadForegroundService : Service() {
                 else -> null
             }
         }
-        val pausedTorrents = TorrentEngineManager.torrents.value.mapNotNull {
-            when {
-                it.status.isActiveTransfer ->
-                    it.copy(status = TorrentStatusState.PAUSED, downloadSpeedBps = 0L, uploadSpeedBps = 0L)
-                it.status == TorrentStatusState.PAUSED -> it
-                else -> null
-            }
-        }
-        if (pausedTasks.isNotEmpty() || pausedTorrents.isNotEmpty()) {
+        if (pausedTasks.isNotEmpty()) {
             val (notification, fingerprint) = buildRichNotification(
                 activeTasks = emptyList(),
                 pausedTasks = pausedTasks,
-                activeTorrents = emptyList(),
-                pausedTorrents = pausedTorrents,
                 isPausedState = true,
                 pausedNotice = tr("Android's background time limit was reached. Tap Resume to continue.")
             )
@@ -447,13 +349,11 @@ class DownloadForegroundService : Service() {
         } else {
             demoteFromForeground(removeNotification = true)
         }
-        // Android requires the service to stop now, so no start id here.
         stopSelf()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         DownloadManagerCore.init(applicationContext)
-        TorrentEngineManager.init(applicationContext)
         hasHandledStartCommand = true
         lastStartId = startId
 
@@ -462,8 +362,6 @@ class DownloadForegroundService : Service() {
         val fgsRequired = intent?.getBooleanExtra(ForegroundServiceLauncher.EXTRA_FGS_REQUIRED, false) == true
 
         if (isTimedOut) {
-            // Stopping after the time limit. A foreground start that slipped in still has to call
-            // startForeground (Android refuses it now, which is fine) or the app would be crashed for it.
             if (fgsRequired && !isForegroundStarted) {
                 runCatching {
                     enterForeground(buildSyncPlaceholderNotification())
@@ -474,99 +372,51 @@ class DownloadForegroundService : Service() {
             return START_NOT_STICKY
         }
 
-        // Every start made through startForegroundService must reach startForeground, whatever its action.
         if (fgsRequired && !isForegroundStarted) {
             promoteToForeground(buildCurrentStateNotification())
         }
 
         when (action) {
             ACTION_ENSURE_FOREGROUND -> {
-                if (!isForegroundStarted) {
-                    promoteToForeground(buildCurrentStateNotification())
-                }
+                if (!isForegroundStarted) promoteToForeground(buildCurrentStateNotification())
                 waitForResume(6_000L)
-                // Running in the foreground now, so transfers the last process left running can continue.
-                val canRun = isForegroundStarted
-                DownloadManagerCore.resumePendingBackgroundWork(resumeInterrupted = canRun)
-                if (canRun) {
-                    TorrentEngineManager.resumeDeferred(resumeInterrupted = true, resumeTimeLimited = false)
-                }
-                TorrentEngineManager.onNetworkOrPolicyChanged()
+                DownloadManagerCore.resumePendingBackgroundWork(resumeInterrupted = isForegroundStarted)
             }
-            ACTION_PAUSE -> {
+            ACTION_PAUSE, ACTION_CANCEL -> {
                 if (!targetTaskId.isNullOrBlank()) {
-                    if (targetTaskId.startsWith("torrent:")) {
-                        TorrentEngineManager.pauseTorrent(targetTaskId.removePrefix("torrent:"))
-                    } else {
-                        DownloadManagerCore.pauseDownload(targetTaskId)
-                    }
+                    DownloadManagerCore.pauseDownload(targetTaskId)
                 } else {
                     DownloadManagerCore.pauseAllActive()
-                    TorrentEngineManager.pauseAllActive()
                 }
             }
             ACTION_RESUME -> {
-                if (!isForegroundStarted) {
-                    promoteToForeground(buildCurrentStateNotification())
-                }
+                if (!isForegroundStarted) promoteToForeground(buildCurrentStateNotification())
                 waitForResume(2_500L)
                 if (!targetTaskId.isNullOrBlank()) {
-                    if (targetTaskId.startsWith("torrent:")) {
-                        TorrentEngineManager.resumeTorrent(targetTaskId.removePrefix("torrent:"))
-                    } else {
-                        DownloadManagerCore.resumeDownload(targetTaskId, overrideDataLimits = false)
-                    }
+                    DownloadManagerCore.resumeDownload(targetTaskId, overrideDataLimits = false)
                 } else {
                     DownloadManagerCore.resumeAllPaused(overrideDataLimits = false)
-                    TorrentEngineManager.resumeAllPaused()
                 }
-                evaluateLifecycleAndNotification(
-                    tasks = DownloadManagerCore.activeDownloads.value,
-                    torrents = TorrentEngineManager.torrents.value,
-                    forceUpdate = true
-                )
-            }
-            ACTION_CANCEL -> {
-                if (!targetTaskId.isNullOrBlank()) {
-                    if (targetTaskId.startsWith("torrent:")) {
-                        TorrentEngineManager.pauseTorrent(targetTaskId.removePrefix("torrent:"))
-                    } else {
-                        DownloadManagerCore.pauseDownload(targetTaskId)
-                    }
-                } else {
-                    DownloadManagerCore.pauseAllActive()
-                    TorrentEngineManager.pauseAllActive()
-                }
+                evaluateLifecycleAndNotification(tasks = DownloadManagerCore.activeDownloads.value, forceUpdate = true)
             }
             ACTION_SLEEP_STOP -> {
-                if (TorrentEngineManager.hasAnyActiveTorrents() ||
-                    DownloadManagerCore.activeDownloads.value.any {
-                        it.status == DownloadStatus.DOWNLOADING ||
-                            it.status == DownloadStatus.QUEUED ||
-                            it.status == DownloadStatus.MERGING
-                    }
-                ) {
-                    evaluateLifecycleAndNotification(
-                        tasks = DownloadManagerCore.activeDownloads.value,
-                        torrents = TorrentEngineManager.torrents.value,
-                        forceUpdate = true
-                    )
+                val tasks = DownloadManagerCore.activeDownloads.value
+                val hasActiveTasks = tasks.any {
+                    it.status == DownloadStatus.DOWNLOADING ||
+                        it.status == DownloadStatus.QUEUED ||
+                        it.status == DownloadStatus.MERGING
+                }
+                if (hasActiveTasks) {
+                    evaluateLifecycleAndNotification(tasks = tasks, forceUpdate = true)
                     return START_NOT_STICKY
                 }
                 stopWakeLockWatchdog()
                 releaseHardwareLocks()
-                val pausedTasks = DownloadManagerCore.activeDownloads.value.filter {
-                    it.status == DownloadStatus.PAUSED
-                }
-                val pausedTorrents = TorrentEngineManager.torrents.value.filter {
-                    it.status == TorrentStatusState.PAUSED
-                }
-                if (pausedTasks.isNotEmpty() || pausedTorrents.isNotEmpty()) {
+                val pausedTasks = tasks.filter { it.status == DownloadStatus.PAUSED }
+                if (pausedTasks.isNotEmpty()) {
                     val (notification, fingerprint) = buildRichNotification(
                         activeTasks = emptyList(),
                         pausedTasks = pausedTasks,
-                        activeTorrents = emptyList(),
-                        pausedTorrents = pausedTorrents,
                         isPausedState = true
                     )
                     lastNotificationFingerprint = fingerprint
@@ -580,8 +430,7 @@ class DownloadForegroundService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_SYNC_STATE -> {
-                val allTasks = DownloadManagerCore.activeDownloads.value
-                val allTorrents = TorrentEngineManager.torrents.value
+                val tasks = DownloadManagerCore.activeDownloads.value
                 if (!isForegroundStarted) {
                     if (hasRunnableWork()) {
                         acquireHardwareLocks()
@@ -589,17 +438,15 @@ class DownloadForegroundService : Service() {
                     }
                     promoteToForeground(buildCurrentStateNotification())
                 }
-                evaluateLifecycleAndNotification(allTasks, allTorrents, forceUpdate = true)
+                evaluateLifecycleAndNotification(tasks, forceUpdate = true)
             }
             ACTION_STOP_IF_IDLE, null -> {
                 evaluateLifecycleAndNotification(
                     tasks = DownloadManagerCore.activeDownloads.value,
-                    torrents = TorrentEngineManager.torrents.value,
                     forceUpdate = true
                 )
             }
         }
-
         return START_NOT_STICKY
     }
 
@@ -607,7 +454,6 @@ class DownloadForegroundService : Service() {
         isRunning = false
         isForeground = false
         mainHandler.removeCallbacksAndMessages(null)
-        TorrentEngineManager.saveDhtSessionState()
         stateObserverJob?.cancel()
         standbyExpiryJob?.cancel()
         stopWakeLockWatchdog()
@@ -621,13 +467,8 @@ class DownloadForegroundService : Service() {
     private fun observeDownloadState() {
         stateObserverJob?.cancel()
         stateObserverJob = serviceScope.launch {
-            combine(
-                DownloadManagerCore.activeDownloads,
-                TorrentEngineManager.torrents
-            ) { tasks, torrents ->
-                tasks to torrents
-            }.collectLatest { (tasks, torrents) ->
-                evaluateLifecycleAndNotification(tasks, torrents, forceUpdate = false)
+            DownloadManagerCore.activeDownloads.collectLatest { tasks ->
+                evaluateLifecycleAndNotification(tasks, forceUpdate = false)
             }
         }
     }
@@ -642,10 +483,7 @@ class DownloadForegroundService : Service() {
                         it.status == DownloadStatus.QUEUED ||
                         it.status == DownloadStatus.MERGING
                 }
-                val stillActiveTorrent = TorrentEngineManager.torrents.value.any {
-                    it.status.isActiveTransfer && it.status != TorrentStatusState.SEEDING
-                }
-                if (stillActiveHttp || stillActiveTorrent) {
+                if (stillActiveHttp) {
                     renewHardwareLocks()
                 } else {
                     break
@@ -673,7 +511,6 @@ class DownloadForegroundService : Service() {
             resumeGraceDeadlineMs = 0L
             evaluateLifecycleAndNotification(
                 tasks = DownloadManagerCore.activeDownloads.value,
-                torrents = TorrentEngineManager.torrents.value,
                 forceUpdate = true
             )
         }
@@ -692,22 +529,18 @@ class DownloadForegroundService : Service() {
 
     private fun evaluateLifecycleAndNotification(
         tasks: List<DownloadTask>,
-        torrents: List<TorrentTask>,
         forceUpdate: Boolean
     ) {
         if (isTimedOut || !hasHandledStartCommand) return
-
         val activeTasks = tasks.filter {
             it.status == DownloadStatus.DOWNLOADING ||
                 it.status == DownloadStatus.QUEUED ||
                 it.status == DownloadStatus.MERGING
         }
         val pausedTasks = tasks.filter { it.status == DownloadStatus.PAUSED }
-        val activeTorrents = torrents.filter { it.status.isActiveTransfer }
-        val pausedTorrents = torrents.filter { it.status == TorrentStatusState.PAUSED }
 
         when {
-            activeTasks.isNotEmpty() || activeTorrents.isNotEmpty() -> {
+            activeTasks.isNotEmpty() -> {
                 hasResumed = true
                 val now = System.currentTimeMillis()
                 val isBatterySaver = UserPreferencesManager.batterySaverEnabled.value
@@ -720,7 +553,6 @@ class DownloadForegroundService : Service() {
                             delay(waitMs)
                             evaluateLifecycleAndNotification(
                                 tasks = DownloadManagerCore.activeDownloads.value,
-                                torrents = TorrentEngineManager.torrents.value,
                                 forceUpdate = true
                             )
                         }
@@ -730,38 +562,25 @@ class DownloadForegroundService : Service() {
                 pendingTrailingUpdateJob?.cancel()
                 standbyStartedMs = 0L
                 armRecoveryCheck()
-                val needsHeavyLocks = activeTasks.isNotEmpty() ||
-                    activeTorrents.any { it.status != TorrentStatusState.SEEDING }
-                if (needsHeavyLocks) {
-                    acquireHardwareLocks()
-                    startWakeLockWatchdog()
-                } else {
-                    stopWakeLockWatchdog()
-                    releaseHardwareLocks()
-                }
+                acquireHardwareLocks()
+                startWakeLockWatchdog()
                 val (notification, fingerprint) = buildRichNotification(
                     activeTasks = activeTasks,
                     pausedTasks = pausedTasks,
-                    activeTorrents = activeTorrents,
-                    pausedTorrents = pausedTorrents,
                     isPausedState = false
                 )
-                if (!forceUpdate && isForegroundStarted && fingerprint == lastNotificationFingerprint) {
-                    return
-                }
+                if (!forceUpdate && isForegroundStarted && fingerprint == lastNotificationFingerprint) return
                 lastNotificationUpdateMs = now
                 lastNotificationFingerprint = fingerprint
                 promoteToForeground(notification)
             }
-            pausedTasks.isNotEmpty() || pausedTorrents.isNotEmpty() -> {
+            pausedTasks.isNotEmpty() -> {
                 if (isWaitingForResume()) return
                 pendingTrailingUpdateJob?.cancel()
                 stopWakeLockWatchdog()
                 releaseHardwareLocks()
                 disarmRecoveryCheck()
-
-                val waitingForAutoResume = DownloadManagerCore.hasAutoResumePending() ||
-                    TorrentEngineManager.hasAutoResumePending()
+                val waitingForAutoResume = DownloadManagerCore.hasAutoResumePending()
                 val nowMs = System.currentTimeMillis()
                 if (waitingForAutoResume && isForegroundStarted) {
                     if (standbyStartedMs == 0L) {
@@ -771,22 +590,15 @@ class DownloadForegroundService : Service() {
                             delay(STANDBY_MAX_MS + 1_000L)
                             evaluateLifecycleAndNotification(
                                 tasks = DownloadManagerCore.activeDownloads.value,
-                                torrents = TorrentEngineManager.torrents.value,
                                 forceUpdate = true
                             )
                         }
                     }
                     if (nowMs - standbyStartedMs < STANDBY_MAX_MS) {
-                        val standbyNotice = if (pausedTasks.size + pausedTorrents.size > 1) {
-                            tr("Waiting to resume automatically")
-                        } else {
-                            null
-                        }
+                        val standbyNotice = if (pausedTasks.size > 1) tr("Waiting to resume automatically") else null
                         val (notification, fingerprint) = buildRichNotification(
                             activeTasks = emptyList(),
                             pausedTasks = pausedTasks,
-                            activeTorrents = emptyList(),
-                            pausedTorrents = pausedTorrents,
                             isPausedState = true,
                             pausedNotice = standbyNotice,
                             standby = true
@@ -800,13 +612,10 @@ class DownloadForegroundService : Service() {
                     }
                 }
                 standbyStartedMs = 0L
-
                 lastNotificationUpdateMs = nowMs
                 val (notification, fingerprint) = buildRichNotification(
                     activeTasks = emptyList(),
                     pausedTasks = pausedTasks,
-                    activeTorrents = emptyList(),
-                    pausedTorrents = pausedTorrents,
                     isPausedState = true
                 )
                 lastNotificationFingerprint = fingerprint
@@ -860,28 +669,23 @@ class DownloadForegroundService : Service() {
                 it.status == DownloadStatus.QUEUED ||
                 it.status == DownloadStatus.MERGING
         }
-        return httpActive || TorrentEngineManager.hasAnyActiveTorrents()
+        return httpActive
     }
 
     /** What the notification should show right now, for a start that must call startForeground at once. */
     private fun buildCurrentStateNotification(): Notification {
         val allTasks = DownloadManagerCore.activeDownloads.value
-        val allTorrents = TorrentEngineManager.torrents.value
         val activeTasks = allTasks.filter {
             it.status == DownloadStatus.DOWNLOADING ||
                 it.status == DownloadStatus.QUEUED ||
                 it.status == DownloadStatus.MERGING
         }
-        val activeTorrents = allTorrents.filter { it.status.isActiveTransfer }
         val pausedTasks = allTasks.filter { it.status == DownloadStatus.PAUSED }
-        val pausedTorrents = allTorrents.filter { it.status == TorrentStatusState.PAUSED }
-        val isIdle = activeTasks.isEmpty() && activeTorrents.isEmpty()
-        if (isIdle && pausedTasks.isEmpty() && pausedTorrents.isEmpty()) return buildSyncPlaceholderNotification()
+        val isIdle = activeTasks.isEmpty()
+        if (isIdle && pausedTasks.isEmpty()) return buildSyncPlaceholderNotification()
         val (notification, fingerprint) = buildRichNotification(
             activeTasks = activeTasks,
             pausedTasks = pausedTasks,
-            activeTorrents = activeTorrents,
-            pausedTorrents = pausedTorrents,
             isPausedState = isIdle
         )
         lastNotificationFingerprint = fingerprint
@@ -890,8 +694,8 @@ class DownloadForegroundService : Service() {
     }
 
     /**
-     * Android 15+ ends dataSync services after 6 hours in the background, which is too short for big torrents, seeding
-     * and recordings. specialUse services don't have that limit.
+     * Android 15+ ends dataSync services after 6 hours in the background.
+     * specialUse services don't have that limit.
      */
     private fun enterForeground(notification: Notification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
@@ -978,74 +782,41 @@ class DownloadForegroundService : Service() {
     private fun buildRichNotification(
         activeTasks: List<DownloadTask>,
         pausedTasks: List<DownloadTask>,
-        activeTorrents: List<TorrentTask> = emptyList(),
-        pausedTorrents: List<TorrentTask> = emptyList(),
         isPausedState: Boolean,
         pausedNotice: String? = null,
         standby: Boolean = false
     ): Pair<Notification, String> {
-        val representativeHttp = if (activeTasks.isNotEmpty()) activeTasks else pausedTasks
-        val representativeTorrents = if (activeTorrents.isNotEmpty()) activeTorrents else pausedTorrents
-        val totalActiveCount = activeTasks.size + activeTorrents.size
-        val totalPausedCount = pausedTasks.size + pausedTorrents.size
-
-        val primaryTask = representativeHttp.firstOrNull {
+        val representativeTasks = if (activeTasks.isNotEmpty()) activeTasks else pausedTasks
+        val totalActiveCount = activeTasks.size
+        val totalPausedCount = pausedTasks.size
+        val primaryTask = representativeTasks.firstOrNull {
             it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.MERGING
-        } ?: representativeHttp.firstOrNull()
-        val primaryTorrent = representativeTorrents.firstOrNull {
-            it.status == TorrentStatusState.DOWNLOADING || it.status == TorrentStatusState.SEEDING
-        } ?: representativeTorrents.firstOrNull()
+        } ?: representativeTasks.firstOrNull()
 
         val titleText = when {
-            !isPausedState && totalActiveCount > 1 -> {
-                when {
-                    activeTasks.isNotEmpty() && activeTorrents.isNotEmpty() ->
-                        tr("{0} downloads · {1} torrents", activeTasks.size, activeTorrents.size)
-                    activeTorrents.size > 1 -> tr("Active torrents ({0})", activeTorrents.size)
-                    else -> tr("Downloading {0} files", activeTasks.size)
-                }
-            }
+            !isPausedState && totalActiveCount > 1 -> tr("Downloading {0} files", totalActiveCount)
             isPausedState && totalPausedCount > 1 -> tr("{0} transfers paused", totalPausedCount)
             primaryTask != null -> primaryTask.title
-            primaryTorrent != null -> primaryTorrent.name
             else -> "Getter"
         }
 
-        val httpTotalBytes = representativeHttp.sumOf { if (it.totalBytes > 0L) it.totalBytes else 0L }
-        val httpDoneBytes = representativeHttp.sumOf { it.downloadedBytes }
-        val torrentTotalBytes = representativeTorrents.sumOf {
-            if (it.effectiveTotalBytes > 0L) it.effectiveTotalBytes else 0L
-        }
-        val torrentDoneBytes = representativeTorrents.sumOf { it.downloadedBytes }
-
-        val totalBytesSum = httpTotalBytes + torrentTotalBytes
-        val downloadedBytesSum = httpDoneBytes + torrentDoneBytes
-        val combinedDownloadSpeed = activeTasks.sumOf { it.speedBytesPerSec } +
-            activeTorrents.sumOf { it.downloadSpeedBps }
-        val combinedUploadSpeed = activeTorrents.sumOf { it.uploadSpeedBps }
-
+        val totalBytesSum = representativeTasks.sumOf { it.totalBytes.coerceAtLeast(0L) }
+        val downloadedBytesSum = representativeTasks.sumOf { it.downloadedBytes.coerceAtLeast(0L) }
+        val combinedDownloadSpeed = activeTasks.sumOf { it.speedBytesPerSec.coerceAtLeast(0L) }
         val overallProgress = if (totalBytesSum > 0L) {
             ((downloadedBytesSum.toDouble() / totalBytesSum.toDouble()) * 100.0).toInt().coerceIn(0, 100)
         } else {
-            primaryTask?.progressPercent ?: primaryTorrent?.progressPercent ?: 0
+            primaryTask?.progressPercent ?: 0
         }
-
         val indeterminate = !isPausedState && (
-            (totalBytesSum <= 0L && primaryTorrent?.status != TorrentStatusState.SEEDING) ||
-                primaryTask?.status == DownloadStatus.MERGING ||
-                primaryTorrent?.status == TorrentStatusState.FETCHING_METADATA ||
-                primaryTorrent?.status == TorrentStatusState.CHECKING
-            )
-
+            totalBytesSum <= 0L || primaryTask?.status == DownloadStatus.MERGING
+        )
         val remainingSec = if (!isPausedState && combinedDownloadSpeed > 0L && totalBytesSum > downloadedBytesSum) {
             (totalBytesSum - downloadedBytesSum) / combinedDownloadSpeed
         } else {
             -1L
         }
-
-        val primaryNotice = (primaryTask?.errorMessage?.takeIf { it.isNotBlank() }
-            ?: primaryTorrent?.errorMessage?.takeIf { it.isNotBlank() })?.let(::trDynamic)
-
+        val primaryNotice = primaryTask?.errorMessage?.takeIf { it.isNotBlank() }?.let(::trDynamic)
         val contentText = when {
             isPausedState -> {
                 val reasonPrefix = when {
@@ -1055,67 +826,37 @@ class DownloadForegroundService : Service() {
                 }
                 if (totalBytesSum > 0L) "$reasonPrefix · $overallProgress%" else reasonPrefix
             }
-            primaryTask?.status == DownloadStatus.MERGING -> {
-                primaryNotice ?: tr("Finalizing file…")
-            }
-            activeTasks.isEmpty() && primaryTorrent?.status == TorrentStatusState.SEEDING -> {
-                val upStr = formatSpeed(combinedUploadSpeed)
-                tr("Seeding · ↑ {0} · {1} peers", upStr, primaryTorrent.connectedPeers)
-            }
-            activeTasks.isEmpty() && primaryTorrent?.status == TorrentStatusState.FETCHING_METADATA -> {
-                tr("Fetching torrent metadata…")
-            }
-            primaryNotice != null && combinedDownloadSpeed <= 0L && combinedUploadSpeed <= 0L -> {
-                primaryNotice
-            }
+            primaryTask?.status == DownloadStatus.MERGING -> primaryNotice ?: tr("Finalizing file…")
+            primaryNotice != null && combinedDownloadSpeed <= 0L -> primaryNotice
             else -> {
                 val downFormatted = formatSpeed(combinedDownloadSpeed)
-                val upPart = if (combinedUploadSpeed > 0L) " · ↑ ${formatSpeed(combinedUploadSpeed)}" else ""
                 val etaPart = if (totalBytesSum > 0L && remainingSec >= 0L) " · ${formatEta(remainingSec)}" else ""
-                "↓ $downFormatted$upPart$etaPart"
+                "↓ $downFormatted$etaPart"
             }
         }
-
         val subText = if (totalBytesSum > 0L) {
             "$overallProgress% · ${formatBytes(downloadedBytesSum)} / ${formatBytes(totalBytesSum)}"
         } else if (downloadedBytesSum > 0L) {
             formatBytes(downloadedBytesSum)
-        } else {
-            null
-        }
+        } else null
 
         val launchAppIntent = Intent(this, AppActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val contentPendingIntent = PendingIntent.getActivity(
-            this,
-            100,
-            launchAppIntent,
+            this, 100, launchAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        val singleTargetId = when {
-            representativeHttp.size == 1 && representativeTorrents.isEmpty() -> primaryTask?.id
-            representativeTorrents.size == 1 && representativeHttp.isEmpty() ->
-                primaryTorrent?.let { "torrent:${it.infoHash}" }
-            else -> null
-        }
+        val singleTargetId = representativeTasks.singleOrNull()?.id
         val pausePendingIntent = buildServiceActionPendingIntent(ACTION_PAUSE, singleTargetId, 201)
         val resumePendingIntent = buildServiceActionPendingIntent(ACTION_RESUME, singleTargetId, 202)
-        val cancelTargetIds = (if (!isPausedState && activeTasks.isNotEmpty()) activeTasks else pausedTasks)
-            .map { it.id }
+        val cancelTargetIds = (if (!isPausedState && activeTasks.isNotEmpty()) activeTasks else pausedTasks).map { it.id }
         val cancelPendingIntent = buildServiceActionPendingIntent(
-            ACTION_CANCEL,
-            singleTargetId,
-            203,
-            taskIds = cancelTargetIds
+            ACTION_CANCEL, singleTargetId, 203, taskIds = cancelTargetIds
         )
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(
-                if (isPausedState) android.R.drawable.ic_media_pause
-                else android.R.drawable.stat_sys_download
-            )
+            .setSmallIcon(if (isPausedState) android.R.drawable.ic_media_pause else android.R.drawable.stat_sys_download)
             .setContentTitle(titleText)
             .setContentText(contentText)
             .setProgress(100, overallProgress, indeterminate)
@@ -1128,35 +869,19 @@ class DownloadForegroundService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(contentPendingIntent)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-
-        if (!subText.isNullOrBlank()) {
-            builder.setSubText(subText)
-        }
+        if (!subText.isNullOrBlank()) builder.setSubText(subText)
 
         if (!isPausedState && totalActiveCount > 1) {
-            val inbox = NotificationCompat.InboxStyle()
-                .setBigContentTitle(titleText)
-            val lines = mutableListOf<String>()
-            activeTasks.forEach { t ->
-                val pctPart = if (t.totalBytes > 0L) "${t.progressPercent}%" else formatBytes(t.downloadedBytes)
-                val spdPart = if (t.speedBytesPerSec > 0L) " · ${formatSpeed(t.speedBytesPerSec)}" else ""
-                lines += "${t.title.take(36)} ($pctPart$spdPart)"
-            }
-            activeTorrents.forEach { t ->
-                val spdPart = when {
-                    t.status == TorrentStatusState.SEEDING -> tr("Seeding ↑ {0}", formatSpeed(t.uploadSpeedBps))
-                    t.downloadSpeedBps > 0L -> "${t.progressPercent}% · ↓ ${formatSpeed(t.downloadSpeedBps)}"
-                    else -> "${t.progressPercent}% · ${t.status.displayName}"
-                }
-                lines += "${t.name.take(34)} ($spdPart)"
+            val inbox = NotificationCompat.InboxStyle().setBigContentTitle(titleText)
+            val lines = activeTasks.map { task ->
+                val progressPart = if (task.totalBytes > 0L) "${task.progressPercent}%" else formatBytes(task.downloadedBytes)
+                val speedPart = if (task.speedBytesPerSec > 0L) " · ${formatSpeed(task.speedBytesPerSec)}" else ""
+                "${task.title.take(36)} ($progressPart$speedPart)"
             }
             lines.take(4).forEach { inbox.addLine(it) }
-            if (lines.size > 4) {
-                inbox.setSummaryText(tr("+{0} more active", lines.size - 4))
-            }
+            if (lines.size > 4) inbox.setSummaryText(tr("+{0} more active", lines.size - 4))
             builder.setStyle(inbox)
         }
-
         if (isPausedState) {
             builder.addAction(android.R.drawable.ic_media_play, tr("Resume"), resumePendingIntent)
         } else {
@@ -1165,7 +890,6 @@ class DownloadForegroundService : Service() {
         if (activeTasks.isNotEmpty() || pausedTasks.isNotEmpty()) {
             builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, tr("Cancel"), cancelPendingIntent)
         }
-
         val fingerprint = "$isPausedState|$standby|$titleText|$contentText|$subText|$overallProgress|$indeterminate|$totalActiveCount|$totalPausedCount|${cancelTargetIds.hashCode()}"
         return builder.build() to fingerprint
     }
