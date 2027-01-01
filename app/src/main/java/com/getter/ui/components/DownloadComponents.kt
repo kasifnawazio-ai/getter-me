@@ -2549,7 +2549,6 @@ fun DuplicateDownloadConfirmDialog(
 fun AddDownloadUrlDialog(
     onDismiss: () -> Unit,
     onContinueToPreFlight: (url: String, customFileName: String, refererUrl: String) -> Unit,
-    onOpenTorrentSource: ((String) -> Unit)? = null,
     onOpenBatchImport: () -> Unit,
     onFindVideo: ((url: String) -> Unit)? = null
 ) {
@@ -2560,7 +2559,6 @@ fun AddDownloadUrlDialog(
 
     fun extractFirstHttpUrl(rawText: String): String {
         val trimmed = rawText.trim()
-        com.getter.torrent.TorrentFileHelper.extractMagnetFromText(trimmed)?.let { return it }
         if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true)) {
             return trimmed.substringBefore(" ").substringBefore("\n").trim()
         }
@@ -2593,14 +2591,9 @@ fun AddDownloadUrlDialog(
         configuration.screenWidthDp >= 600
     val showFilePreviews by UserPreferencesManager.showFilePreviews.collectAsState()
 
-    val resolvedMagnet = remember(url) {
-        com.getter.torrent.TorrentFileHelper.extractMagnetFromText(url)
-    }
     val resolvedHttpUrl = remember(url) { extractFirstHttpUrl(url) }
     val isValidHttpUrl = resolvedHttpUrl.startsWith("http://", ignoreCase = true) ||
         resolvedHttpUrl.startsWith("https://", ignoreCase = true)
-    val isTorrentLink = resolvedMagnet != null ||
-        (isValidHttpUrl && com.getter.torrent.TorrentFileHelper.isTorrentUrl(resolvedHttpUrl))
     val previewFileName = remember(resolvedHttpUrl, fileName) {
         fileName.trim().ifBlank {
             resolvedHttpUrl.substringBefore("?").substringBefore("#").substringAfterLast("/").ifBlank { "download" }
@@ -2609,8 +2602,8 @@ fun AddDownloadUrlDialog(
     val previewCategory = remember(previewFileName, resolvedHttpUrl) {
         MdmFileUtils.classifyCategory(previewFileName, resolvedHttpUrl, null)
     }
-    val preferFindVideo = remember(resolvedHttpUrl, isValidHttpUrl, isTorrentLink) {
-        onFindVideo != null && isValidHttpUrl && !isTorrentLink && com.getter.media.MediaSniffer.isVideoPageUrl(resolvedHttpUrl)
+    val preferFindVideo = remember(resolvedHttpUrl, isValidHttpUrl) {
+        onFindVideo != null && isValidHttpUrl && com.getter.media.MediaSniffer.isVideoPageUrl(resolvedHttpUrl)
     }
 
     AlertDialog(
@@ -2653,8 +2646,8 @@ fun AddDownloadUrlDialog(
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text(tr("Download URL or Magnet")) },
-                    placeholder = { Text(tr("Paste any direct file URL or magnet link…")) },
+                    label = { Text(tr("Download URL")) },
+                    placeholder = { Text(tr("Paste a direct file URL…")) },
                     singleLine = true,
                     // A keyboard that corrects words would change the address.
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
@@ -2713,30 +2706,6 @@ fun AddDownloadUrlDialog(
                     }
                 }
 
-                if (isTorrentLink && onOpenTorrentSource != null) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                        ) {
-                            Text(
-                                text = if (resolvedMagnet != null) tr("Magnet Link Detected") else tr("Torrent File Link Detected"),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = tr("Tap Inspect Torrent to fetch metadata, choose files, and configure sequential streaming."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                } else {
                     OutlinedTextField(
                         value = fileName,
                         onValueChange = { fileName = it },
@@ -2757,11 +2726,9 @@ fun AddDownloadUrlDialog(
         },
         confirmButton = {
             Button(
-                enabled = isValidHttpUrl || (isTorrentLink && onOpenTorrentSource != null),
+                enabled = isValidHttpUrl,
                 onClick = {
-                    if (isTorrentLink && onOpenTorrentSource != null) {
-                        onOpenTorrentSource(resolvedMagnet ?: resolvedHttpUrl)
-                    } else if (preferFindVideo) {
+                    if (preferFindVideo) {
                         onFindVideo?.invoke(resolvedHttpUrl)
                     } else if (isValidHttpUrl) {
                         onContinueToPreFlight(resolvedHttpUrl, fileName.trim(), refererUrl.trim())
@@ -2769,11 +2736,7 @@ fun AddDownloadUrlDialog(
                 }
             ) {
                 Text(
-                    text = when {
-                        isTorrentLink && onOpenTorrentSource != null -> tr("Inspect Torrent")
-                        preferFindVideo -> tr("Find Video")
-                        else -> tr("Next")
-                    },
+                    text = if (preferFindVideo) tr("Find Video") else tr("Next"),
                     maxLines = 1,
                     softWrap = false
                 )
@@ -2791,7 +2754,7 @@ fun AddDownloadUrlDialog(
                     TextButton(onClick = { onContinueToPreFlight(resolvedHttpUrl, fileName.trim(), refererUrl.trim()) }) {
                         Text(tr("Download Link"), maxLines = 1, softWrap = false)
                     }
-                } else if (onFindVideo != null && isValidHttpUrl && !isTorrentLink) {
+                } else if (onFindVideo != null && isValidHttpUrl) {
                     TextButton(onClick = { onFindVideo(resolvedHttpUrl) }) {
                         Text(tr("Find Video"), maxLines = 1, softWrap = false)
                     }
