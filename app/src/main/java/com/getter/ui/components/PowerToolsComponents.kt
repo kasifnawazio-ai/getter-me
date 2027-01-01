@@ -368,7 +368,7 @@ fun DownloadSchedulerDialog(
                             style = MaterialTheme.typography.titleSmall
                         )
                         Text(
-                            text = tr("Start and pause downloads and torrents on a schedule"),
+                            text = tr("Start and pause downloads on a schedule"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1228,7 +1228,7 @@ fun PowerNetworkSettingsContent(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = tr("Loads torrents too: open a magnet link or .torrent file and tap the name of your service."),
+                    text = tr("Unlocks supported direct file-host links using your configured service."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
