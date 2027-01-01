@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.SystemClock
 import android.util.Log
 import com.getter.core.DownloadManagerCore
 import com.getter.core.DownloadScheduler
@@ -55,7 +54,6 @@ class SchedulerReceiver : BroadcastReceiver() {
 
         val action = intent?.action ?: return
         val pendingResult = goAsync()
-        val startedAt = SystemClock.elapsedRealtime()
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
