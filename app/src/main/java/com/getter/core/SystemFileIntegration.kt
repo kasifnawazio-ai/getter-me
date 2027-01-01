@@ -683,8 +683,7 @@ object SystemFileIntegration {
             val clip: ClipData = clipboard.primaryClip ?: return null
             if (clip.itemCount <= 0) return null
             val rawText = clip.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
-            com.getter.torrent.TorrentFileHelper.extractMagnetFromText(rawText)
-                ?: MdmFileUtils.extractCandidateHttpUrlFromText(rawText)
+            MdmFileUtils.extractCandidateHttpUrlFromText(rawText)
         }.getOrNull()
     }
 
@@ -696,8 +695,7 @@ object SystemFileIntegration {
             val clip: ClipData = clipboard.primaryClip ?: return null
             if (clip.itemCount <= 0) return null
             val rawText = clip.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
-            com.getter.torrent.TorrentFileHelper.extractMagnetFromText(rawText)
-                ?: Regex("""https?://[^\s"'<>]+""", RegexOption.IGNORE_CASE).find(rawText)?.value
+            Regex("""https?://[^\s"'<>]+""", RegexOption.IGNORE_CASE).find(rawText)?.value
         }.getOrNull()
     }
 
