@@ -265,7 +265,7 @@ private fun SourceAndLicense() {
     }
 }
 
-private const val SOURCE_CODE_URL = "https://github.com/Boostryx/getter"
+private const val SOURCE_CODE_URL = "https://github.com/kasifnawazio-ai/getter-me"
 
 @Composable
 internal fun AppUpdateDialog(
