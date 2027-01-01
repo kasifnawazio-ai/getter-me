@@ -7,7 +7,7 @@ internal enum class SettingType { SWITCH, NUMBER, TEXT, TEXTS }
 
 /** Which settings go into a backup. A setting of the wrong type would crash the next start, so each has its type here. */
 internal object BackupSettings {
-    val secrets = setOf(Prefs.KEY_PROXY_PASSWORD)
+    val secrets = setOf(Prefs.KEY_PROXY_PASSWORD, Prefs.KEY_REAL_DEBRID_KEY, Prefs.KEY_ALL_DEBRID_KEY)
 
     /** Only restored when this phone can open the folder. */
     val folder = setOf(Prefs.KEY_DOWNLOAD_DIR, Prefs.KEY_DOWNLOAD_DIR_TREE_URI)
@@ -24,7 +24,7 @@ internal object BackupSettings {
             Prefs.KEY_PAUSE_ON_METERED_DATA, Prefs.KEY_FREE_NIGHT_DATA_ENABLED, Prefs.KEY_AUTO_RESUME_ON_RECONNECT,
             Prefs.KEY_AUTO_REFRESH_EXPIRED_LINKS, Prefs.KEY_BATTERY_SAVER_ENABLED, Prefs.KEY_SMART_DUPLICATE_DETECTION,
             Prefs.KEY_PREALLOCATE_DISK_SPACE, Prefs.KEY_NATIVE_SAFETY_SCAN_ENABLED, Prefs.KEY_BANDWIDTH_PRIORITY_MODE,
-            Prefs.KEY_RESUME_INTERRUPTED_TRANSFERS, Prefs.KEY_AUTO_CHECK_APP_UPDATES
+            Prefs.KEY_RESUME_INTERRUPTED_TRANSFERS, Prefs.KEY_AUTO_CHECK_APP_UPDATES, Prefs.KEY_MEDIA_VLC_TIP_DISMISSED
         )
         add(
             SettingType.NUMBER,
@@ -39,7 +39,7 @@ internal object BackupSettings {
             Prefs.KEY_THEME_DARK, Prefs.KEY_FONT_FAMILY,
             Prefs.KEY_TRANSFER_CARD_SIZE, Prefs.KEY_CUSTOM_THEME_PRIMARY_HEX, Prefs.KEY_DOWNLOAD_DIR,
             Prefs.KEY_DOWNLOAD_DIR_TREE_URI, Prefs.KEY_CATEGORY_FOLDERS, Prefs.KEY_DNS_PROVIDER, Prefs.KEY_PROXY_TYPE, Prefs.KEY_PROXY_HOST,
-            Prefs.KEY_PROXY_USERNAME, Prefs.KEY_PROXY_PASSWORD, Prefs.KEY_ADBLOCK_LISTS,
+            Prefs.KEY_PROXY_USERNAME, Prefs.KEY_PROXY_PASSWORD, Prefs.KEY_REAL_DEBRID_KEY, Prefs.KEY_ALL_DEBRID_KEY, Prefs.KEY_ADBLOCK_LISTS,
             Prefs.KEY_BROWSER_POPUP_BLOCK_MODE, Prefs.KEY_BROWSER_SEARCH_ENGINE
         )
         add(
