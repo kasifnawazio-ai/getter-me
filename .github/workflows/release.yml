@@ -1,7 +1,9 @@
 name: Signed production release
 
 on:
-  create:
+  push:
+    tags:
+      - "v*-me.*"
 
 permissions:
   contents: write
@@ -17,9 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      GETTER_STORE_PASSWORD: ${{ secrets.GETTER_STORE_PASSWORD }}
-      GETTER_KEY_ALIAS: ${{ secrets.GETTER_KEY_ALIAS }}
-      GETTER_KEY_PASSWORD: ${{ secrets.GETTER_KEY_PASSWORD }}
+      GETTER_SIGNING_BUNDLE_BASE64: ${{ secrets.GETTER_SIGNING_BUNDLE_BASE64 }}
       GETTER_UPDATE_MANIFEST_URL: https://github.com/${{ github.repository }}/releases/latest/download/version.json
 
     steps:
@@ -33,24 +33,39 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      - name: Validate signing secrets and install keystore
-        env:
-          GETTER_KEYSTORE_BASE64: ${{ secrets.GETTER_KEYSTORE_BASE64 }}
+      - name: Install release signing key
         shell: bash
         run: |
           set -euo pipefail
-          for name in GETTER_KEYSTORE_BASE64 GETTER_STORE_PASSWORD GETTER_KEY_ALIAS GETTER_KEY_PASSWORD; do
+          if [[ -z "${GETTER_SIGNING_BUNDLE_BASE64:-}" ]]; then
+            echo "::error::Missing repository secret GETTER_SIGNING_BUNDLE_BASE64"
+            exit 1
+          fi
+          BUNDLE_DIR="$RUNNER_TEMP/getter-me-signing"
+          mkdir -p "$BUNDLE_DIR"
+          printf '%s' "$GETTER_SIGNING_BUNDLE_BASE64" | base64 --decode > "$RUNNER_TEMP/getter-me-signing.zip"
+          unzip -q "$RUNNER_TEMP/getter-me-signing.zip" -d "$BUNDLE_DIR"
+          KEYSTORE_PATH="$BUNDLE_DIR/getter-me-release.jks"
+          PROPERTIES="$BUNDLE_DIR/signing.properties"
+          test -s "$KEYSTORE_PATH"
+          test -s "$PROPERTIES"
+          STORE_PASSWORD="$(sed -n 's/^storePassword=//p' "$PROPERTIES")"
+          KEY_ALIAS="$(sed -n 's/^keyAlias=//p' "$PROPERTIES")"
+          KEY_PASSWORD="$(sed -n 's/^keyPassword=//p' "$PROPERTIES")"
+          for name in STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [[ -z "${!name:-}" ]]; then
-              echo "::error::Missing Actions secret: $name"
+              echo "::error::The signing bundle is incomplete"
               exit 1
             fi
           done
-          KEYSTORE_PATH="$RUNNER_TEMP/getter-me-release.jks"
-          printf '%s' "$GETTER_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-          test -s "$KEYSTORE_PATH"
-          chmod 600 "$KEYSTORE_PATH"
+          echo "::add-mask::$STORE_PASSWORD"
+          echo "::add-mask::$KEY_PASSWORD"
           echo "GETTER_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
-
+          echo "GETTER_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "GETTER_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "GETTER_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          chmod 600 "$KEYSTORE_PATH" "$PROPERTIES"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
       - name: Read and validate app version
         id: version
         shell: bash
