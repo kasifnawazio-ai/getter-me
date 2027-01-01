@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 # Optional local toolchain setup; otherwise JAVA_HOME, ANDROID_HOME and adb must be available.
 if [ -f "$HOME/Dev/env.sh" ]; then set +u; . "$HOME/Dev/env.sh"; set -u; fi
 
-PKG=com.getter
+PKG=com.getter.me
 [ -f keystore.properties ] || { echo "keystore.properties is missing, so the release can't be signed."; exit 1; }
 adb get-state >/dev/null 2>&1 || { echo "No phone found. Connect one with USB debugging allowed."; exit 1; }
 
