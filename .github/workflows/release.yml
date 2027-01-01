@@ -2,6 +2,8 @@ name: Signed production release
 
 on:
   push:
+    branches:
+      - "redesign/settings-navigation"
     tags:
       - "v*-me.*"
 
@@ -14,7 +16,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    if: github.ref == 'refs/heads/redesign/settings-navigation' || (github.ref_type == 'tag' && startsWith(github.ref_name, 'v'))
     name: Build, sign and publish APKs
     runs-on: ubuntu-latest
     timeout-minutes: 60
