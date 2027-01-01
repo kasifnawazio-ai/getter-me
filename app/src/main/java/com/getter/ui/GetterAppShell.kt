@@ -95,29 +95,12 @@ import com.getter.core.setTaskSpeedLimit
 import com.getter.core.streamMediaDownload
 import com.getter.core.tr
 import com.getter.core.trDynamic
-import com.getter.search.added.SourceChecker
-import com.getter.torrent.TorrentEngineManager
-import com.getter.torrent.TorrentFileHelper
-import com.getter.torrent.TorrentParseState
-import com.getter.torrent.TorrentTask
-import com.getter.torrent.addCustomTrackers
-import com.getter.torrent.applyEngineSettings
-import com.getter.torrent.cancelTorrentSchedule
-import com.getter.torrent.exportTorrentToPublicDownloads
-import com.getter.torrent.forceReannounce
-import com.getter.torrent.parseTorrentSource
-import com.getter.torrent.scheduleTorrentStart
-import com.getter.torrent.setTorrentSpeedLimits
-import com.getter.torrent.streamOrOpenTorrentFile
 import com.getter.ui.browser.BrowserDownload
 import com.getter.ui.browser.rememberSlidingBars
 import com.getter.ui.components.AddDownloadUrlDialog
-import com.getter.ui.components.AddTorrentPreFlightDialog
-import com.getter.ui.components.AddTorrentSourceDialog
 import com.getter.ui.components.AppBottomBar
 import com.getter.ui.components.AppNavigationRail
 import com.getter.ui.components.DebridRequest
-import com.getter.ui.components.DebridTorrentDialog
 import com.getter.ui.components.AppUpdateDialog
 import com.getter.ui.components.BandwidthPriorityPermissionDialog
 import com.getter.ui.components.BatchImportDialog
@@ -132,9 +115,6 @@ import com.getter.ui.components.PreFlightDownloadDialog
 import com.getter.ui.components.RawHeadersDialog
 import com.getter.ui.components.ScheduleDownloadDialog
 import com.getter.ui.components.SupportAndDonateDialog
-import com.getter.ui.components.TorrentDeleteDialog
-import com.getter.ui.components.TorrentDetailsBottomSheet
-import com.getter.ui.components.TorrentVlcStreamingTipDialog
 import com.getter.ui.components.VLC_PACKAGE_NAME
 import com.getter.ui.components.buildFirstRunSetupSteps
 import com.getter.ui.components.videoAddedText
@@ -142,10 +122,6 @@ import com.getter.ui.navigation.AppDestination
 import com.getter.ui.screens.BrowserNavigationRequest
 import com.getter.ui.screens.BrowserScreen
 import com.getter.ui.screens.DownloadsScreen
-import com.getter.ui.screens.TorrentsScreen
-import com.getter.ui.search.SourcesModel
-import com.getter.ui.search.SourcesPage
-import com.getter.ui.search.SourcesSheet
 import com.getter.ui.theme.AppFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -164,13 +140,6 @@ data class PreFlightRequest(
     val browserLink: BrowserDownload? = null
 )
 
-data class IncomingTorrentRequest(
-    val magnetOrUrl: String? = null,
-    val contentUri: Uri? = null,
-    val cookies: String? = null,
-    val userAgent: String? = null
-)
-
 private data class DuplicateConfirmationState(
     val duplicateMatch: DuplicateMatch,
     val onProceedAnyway: () -> Unit,
@@ -184,19 +153,16 @@ fun GetterAppShell(
     fontChoice: AppFontFamily,
     incomingSharedRequest: PreFlightRequest?,
     onConsumeSharedRequest: () -> Unit,
-    incomingTorrentRequest: IncomingTorrentRequest? = null,
-    onConsumeTorrentRequest: () -> Unit = {},
     incomingCancelRequest: NotificationCancelRequest? = null,
     onConsumeCancelRequest: () -> Unit = {}
 ) {
     var notificationCancelRequest by remember { mutableStateOf<NotificationCancelRequest?>(null) }
-    var currentDestination by rememberSaveable { mutableStateOf(AppDestination.DOWNLOADS) }
+    var currentDestination by rememberSaveable { mutableStateOf(AppDestination.BROWSER) }
     var browserInitialized by rememberSaveable { mutableStateOf(false) }
     var showAddDownloadDialog by rememberSaveable { mutableStateOf(false) }
     var mediaFinderUrl by rememberSaveable { mutableStateOf<String?>(null) }
     // Not saved: it can come from an Incognito tab.
     var linkWithVideo by remember { mutableStateOf<BrowserDownload?>(null) }
-    var showAddTorrentSourceDialog by rememberSaveable { mutableStateOf(false) }
     var showBatchImportDialog by rememberSaveable { mutableStateOf(false) }
     var batchImportInitialInput by rememberSaveable { mutableStateOf("") }
     var batchFromIncognito by rememberSaveable { mutableStateOf(false) }
@@ -220,8 +186,6 @@ fun GetterAppShell(
     val refreshingTaskId by DownloadManagerCore.refreshingTaskId.collectAsStateWithLifecycle()
     val scheduleBannerText by DownloadManagerCore.scheduleBannerText.collectAsStateWithLifecycle()
     val networkSnapshot by DownloadManagerCore.networkState.collectAsStateWithLifecycle()
-    val torrents by TorrentEngineManager.torrents.collectAsStateWithLifecycle()
-    val torrentEngineError by TorrentEngineManager.engineError.collectAsStateWithLifecycle()
 
     val maxConnections by UserPreferencesManager.maxThreadsPerTask.collectAsStateWithLifecycle()
     val batteryPromptDismissed by UserPreferencesManager.batteryPromptDismissed.collectAsStateWithLifecycle()
@@ -236,7 +200,7 @@ fun GetterAppShell(
     var safetyReportTask by remember { mutableStateOf<DownloadTask?>(null) }
     var harmfulOpenWarningTask by remember { mutableStateOf<DownloadTask?>(null) }
     var pendingDirectStreamVlcTipTask by remember { mutableStateOf<DownloadTask?>(null) }
-    val vlcStreamTipDismissed by UserPreferencesManager.torrentVlcTipDismissed.collectAsStateWithLifecycle()
+    val mediaStreamTipDismissed by UserPreferencesManager.mediaVlcTipDismissed.collectAsStateWithLifecycle()
     fun openDownloadWithSafetyGuard(item: DownloadTask) {
         val report = safetyReports[FileSafetyScanner.downloadKey(item.id)]
         if (report?.verdict == SafetyVerdict.DANGEROUS) {
@@ -253,7 +217,6 @@ fun GetterAppShell(
         }
     }
 
-    val torrentDefaultSequential by UserPreferencesManager.torrentDefaultSequential.collectAsStateWithLifecycle()
 
     val globalSpeedLimitKbps by UserPreferencesManager.globalSpeedLimitKbps.collectAsStateWithLifecycle()
     val appUpdateState by AppUpdateManager.state.collectAsStateWithLifecycle()
@@ -288,18 +251,11 @@ fun GetterAppShell(
     var showFirstInstallBgPermissionDialog by rememberSaveable { mutableStateOf(false) }
 
     var pendingPreFlight by remember { mutableStateOf<PreFlightRequest?>(null) }
-    var torrentParseState by remember { mutableStateOf<TorrentParseState>(TorrentParseState.Idle) }
-    var torrentParseJob by remember { mutableStateOf<Job?>(null) }
-    var selectedTorrentForDetails by remember { mutableStateOf<TorrentTask?>(null) }
-    var torrentPendingDelete by remember { mutableStateOf<TorrentTask?>(null) }
     var taskPendingDeleteDialog by remember { mutableStateOf<DownloadTask?>(null) }
     var selectedTaskForDetails by remember { mutableStateOf<DownloadTask?>(null) }
     var taskForRawHeaders by remember { mutableStateOf<DownloadTask?>(null) }
     var detectedClipboardUrl by remember { mutableStateOf<String?>(null) }
     var pendingDuplicate by remember { mutableStateOf<DuplicateConfirmationState?>(null) }
-    var pendingTorrentDuplicate by remember { mutableStateOf<TorrentTask?>(null) }
-    var torrentToSchedule by remember { mutableStateOf<TorrentTask?>(null) }
-    var debridRequest by remember { mutableStateOf<DebridRequest?>(null) }
     var taskToSchedule by remember { mutableStateOf<DownloadTask?>(null) }
 
     fun isTrustedCloudFilePage(rawUrl: String): Boolean {
@@ -310,98 +266,10 @@ fun GetterAppShell(
         }
     }
 
-    fun launchTorrentParse(
-        magnetOrUrl: String? = null,
-        contentUri: Uri? = null,
-        cookies: String? = null,
-        userAgent: String? = null
-    ) {
-        torrentParseJob?.cancel()
-        if (smartDuplicateDetection && !magnetOrUrl.isNullOrBlank() && TorrentFileHelper.isMagnetUri(magnetOrUrl)) {
-            val existing = TorrentFileHelper.extractInfoHashFromMagnet(magnetOrUrl)?.let { TorrentEngineManager.findTorrent(it) }
-            if (existing != null) {
-                torrentParseState = TorrentParseState.Idle
-                pendingTorrentDuplicate = existing
-                return
-            }
-        }
-        val label = when {
-            contentUri != null -> contentUri.lastPathSegment ?: tr("Local .torrent file")
-            !magnetOrUrl.isNullOrBlank() && TorrentFileHelper.isMagnetUri(magnetOrUrl) ->
-                TorrentFileHelper.extractDisplayNameFromMagnet(magnetOrUrl)
-            !magnetOrUrl.isNullOrBlank() ->
-                magnetOrUrl.takeIf { TorrentFileHelper.isTorrentUrl(it) }
-                    ?.substringBefore('?')?.substringAfterLast('/')?.ifBlank { null } ?: tr("Remote .torrent")
-            else -> tr("Torrent")
-        }
-        torrentParseState = TorrentParseState.Parsing(
-            sourceLabel = label,
-            rawMagnetUri = magnetOrUrl?.takeIf { TorrentFileHelper.isCompleteMagnet(it) }
-        )
-        torrentParseJob = scope.launch {
-            val result = TorrentEngineManager.parseTorrentSource(
-                context = context,
-                magnetOrUrl = magnetOrUrl,
-                contentUri = contentUri,
-                cookies = cookies,
-                userAgent = userAgent,
-                onStageUpdate = { stage ->
-                    scope.launch(kotlinx.coroutines.Dispatchers.Main) {
-                        val cur = torrentParseState
-                        if (cur is TorrentParseState.Parsing) {
-                            torrentParseState = cur.copy(stageText = stage)
-                        }
-                    }
-                }
-            )
-            torrentParseState = result.fold(
-                onSuccess = { preview ->
-                    val existing = if (smartDuplicateDetection) TorrentEngineManager.findTorrent(preview.infoHash) else null
-                    if (existing != null) {
-                        pendingTorrentDuplicate = existing
-                        TorrentParseState.Idle
-                    } else {
-                        TorrentParseState.Ready(preview)
-                    }
-                },
-                onFailure = { err ->
-                    TorrentParseState.Error(
-                        message = err.message?.ifBlank { tr("Unable to parse torrent metadata") }
-                            ?: tr("Unable to parse torrent metadata"),
-                        rawMagnetUri = magnetOrUrl?.takeIf { TorrentFileHelper.isCompleteMagnet(it) }
-                    )
-                }
-            )
-        }
-    }
-
-    val torrentFilePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            launchTorrentParse(contentUri = uri)
-        }
-    }
-
-    fun openTorrentFilePicker() {
-        runCatching {
-            torrentFilePicker.launch(
-                arrayOf("application/x-bittorrent", "application/octet-stream", "*/*")
-            )
-        }.onFailure {
-            Toast.makeText(context, tr("Unable to open file picker"), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    val sourcesModel: SourcesModel = viewModel()
     LaunchedEffect(incomingSharedRequest) {
         if (incomingSharedRequest != null) {
             val sharedUrl = incomingSharedRequest.url
-            val isForSearch = SourceChecker.isSiteFileLink(sharedUrl)
-            // A shared YouTube/Reddit/Vimeo page isn't a file: open the quality picker for it.
-            if (isForSearch) {
-                sourcesModel.openFor(sharedUrl)
-            } else if (sharedUrl.startsWith("http", ignoreCase = true) &&
+            if (sharedUrl.startsWith("http", ignoreCase = true) &&
                 com.getter.media.MediaSniffer.isVideoPageUrl(sharedUrl)
             ) {
                 mediaFinderUrl = sharedUrl
@@ -409,7 +277,7 @@ fun GetterAppShell(
                 pendingPreFlight = incomingSharedRequest
             }
             onConsumeSharedRequest()
-            currentDestination = if (isForSearch) AppDestination.SEARCH else AppDestination.DOWNLOADS
+            currentDestination = AppDestination.DOWNLOADS
         }
     }
 
@@ -417,19 +285,6 @@ fun GetterAppShell(
         if (incomingCancelRequest != null) {
             notificationCancelRequest = incomingCancelRequest
             onConsumeCancelRequest()
-        }
-    }
-
-    LaunchedEffect(incomingTorrentRequest) {
-        if (incomingTorrentRequest != null) {
-            currentDestination = AppDestination.TORRENTS
-            launchTorrentParse(
-                magnetOrUrl = incomingTorrentRequest.magnetOrUrl,
-                contentUri = incomingTorrentRequest.contentUri,
-                cookies = incomingTorrentRequest.cookies,
-                userAgent = incomingTorrentRequest.userAgent
-            )
-            onConsumeTorrentRequest()
         }
     }
 
@@ -454,7 +309,6 @@ fun GetterAppShell(
             oemAutostartAllowed = OemBackgroundSettings.autostartAllowed(context)
             val anyMissing = buildFirstRunSetupSteps(context).any { !it.isGranted() }
             val hasBlockingModal = pendingPreFlight != null ||
-                torrentParseState != TorrentParseState.Idle
             if (!UserPreferencesManager.backgroundOnboardingShown.value &&
                 !hasBlockingModal &&
                 anyMissing
@@ -474,30 +328,19 @@ fun GetterAppShell(
         }
     }
 
-    BackHandler(enabled = torrentParseState != TorrentParseState.Idle) {
-        torrentParseJob?.cancel()
-        torrentParseState = TorrentParseState.Idle
-    }
-
-    BackHandler(enabled = currentDestination != AppDestination.DOWNLOADS) {
-        currentDestination = AppDestination.DOWNLOADS
+    BackHandler(enabled = currentDestination != AppDestination.BROWSER) {
+        currentDestination = AppDestination.BROWSER
     }
 
     val latestDownloadsForClipboard by rememberUpdatedState(downloads)
-    val latestTorrentsForClipboard by rememberUpdatedState(torrents)
     DisposableEffect(lifecycleOwner, clipboardGrabberEnabled) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && clipboardGrabberEnabled) {
                 val clipUrl = SystemFileIntegration.inspectClipboardForDownloadableUrl(context)
                 if (!clipUrl.isNullOrBlank()) {
                     val alreadyInDownloads = latestDownloadsForClipboard.any { it.url.equals(clipUrl, ignoreCase = true) }
-                    val clipMagnetHash = if (TorrentFileHelper.isMagnetUri(clipUrl)) {
-                        TorrentFileHelper.extractInfoHashFromMagnet(clipUrl)
-                    } else null
-                    val alreadyInTorrents = clipMagnetHash != null &&
-                        latestTorrentsForClipboard.any { it.infoHash.equals(clipMagnetHash, ignoreCase = true) }
                     val previouslyIgnored = UserPreferencesManager.getLastIgnoredClipboardUrl() == clipUrl
-                    if (!alreadyInDownloads && !alreadyInTorrents && !previouslyIgnored && !SourceChecker.isSiteFileLink(clipUrl)) {
+                    if (!alreadyInDownloads && !previouslyIgnored) {
                         detectedClipboardUrl = clipUrl
                     }
                 }
@@ -521,9 +364,6 @@ fun GetterAppShell(
                 // killed process left behind, can run again.
                 com.getter.service.ForegroundServiceLauncher.onAppForegrounded(context)
                 DownloadManagerCore.resumePendingBackgroundWork(resumeInterrupted = true, resumeTimeLimited = true)
-                TorrentEngineManager.resumeDeferred(resumeInterrupted = true, resumeTimeLimited = true)
-            } else if (event == Lifecycle.Event.ON_STOP) {
-                TorrentEngineManager.saveDhtSessionState()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -538,12 +378,6 @@ fun GetterAppShell(
 
     val liveDetailsTask = remember(downloads, selectedTaskForDetails?.id) {
         selectedTaskForDetails?.id?.let { id -> downloads.firstOrNull { it.id == id } }
-    }
-
-    val liveDetailsTorrent = remember(torrents, selectedTorrentForDetails?.infoHash) {
-        selectedTorrentForDetails?.infoHash?.let { hash ->
-            torrents.firstOrNull { it.infoHash == hash }
-        }
     }
 
     fun handleDeleteRequest(task: DownloadTask) {
@@ -600,28 +434,19 @@ fun GetterAppShell(
                 // screens beside it don't need an empty strip of their own.
                 windowInsets = NavigationRailDefaults.windowInsets.union(railCutoutInsets),
                 hasHeader = !floatingAddButton,
-                showAction = !floatingAddButton && (currentDestination == AppDestination.DOWNLOADS || currentDestination == AppDestination.TORRENTS)
+                showAction = !floatingAddButton && currentDestination == AppDestination.DOWNLOADS
             ) {
-                val isTorrentsTab = currentDestination == AppDestination.TORRENTS
                 FloatingActionButton(
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        if (isTorrentsTab) {
-                            showAddTorrentSourceDialog = true
-                        } else {
-                            showAddDownloadDialog = true
-                        }
+                        showAddDownloadDialog = true
                     },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = if (isTorrentsTab) tr("Add Torrent") else tr("New Download"),
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Icon(imageVector = Icons.Filled.Add, contentDescription = tr("New Download"), modifier = Modifier.size(24.dp))
                 }
             }
         }
@@ -658,22 +483,14 @@ fun GetterAppShell(
             },
             floatingActionButton = {
                 AnimatedVisibility(
-                    visible = floatingAddButton && (
-                        currentDestination == AppDestination.DOWNLOADS ||
-                            currentDestination == AppDestination.TORRENTS
-                        ),
+                    visible = floatingAddButton && currentDestination == AppDestination.DOWNLOADS
                     enter = fadeIn() + scaleIn(initialScale = 0.88f),
                     exit = fadeOut() + scaleOut(targetScale = 0.88f)
                 ) {
-                    val isTorrentsTab = currentDestination == AppDestination.TORRENTS
                     FloatingActionButton(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            if (isTorrentsTab) {
-                                showAddTorrentSourceDialog = true
-                            } else {
-                                showAddDownloadDialog = true
-                            }
+                            showAddDownloadDialog = true
                         },
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
@@ -685,11 +502,11 @@ fun GetterAppShell(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Add,
-                                contentDescription = if (isTorrentsTab) tr("Add Torrent") else tr("New Download")
+                                contentDescription = tr("New Download")
                             )
                             if (!useNavigationRail) {
                                 Text(
-                                    text = if (isTorrentsTab) tr("Add Torrent") else tr("New URL"),
+                                    text = tr("New URL"),
                                     style = MaterialTheme.typography.labelLarge,
                                     maxLines = 1,
                                     softWrap = false
@@ -738,7 +555,6 @@ fun GetterAppShell(
                                 DownloadManagerCore.setPendingRefreshTask(null)
                             },
                             onFullscreenChanged = { browserVideoFullscreen = it },
-                            onAddToSearch = sourcesModel::openFor,
                             bars = browserBars,
                             onRedirectToBatchDownload = { files, isIncognito, pageUrl ->
                                 batchFromIncognito = isIncognito
@@ -746,13 +562,6 @@ fun GetterAppShell(
                                 batchNames = files.mapNotNull { (url, name) -> name?.let { url to it } }.toMap()
                                 batchImportInitialInput = files.keys.joinToString("\n")
                                 showBatchImportDialog = true
-                            },
-                            onOpenTorrentSource = { source, cookies, userAgent ->
-                                launchTorrentParse(
-                                    magnetOrUrl = source,
-                                    cookies = cookies.ifBlank { null },
-                                    userAgent = userAgent.ifBlank { null }
-                                )
                             },
                             onFindVideo = { linkWithVideo = it },
                             onStartDownload = { link ->
@@ -817,12 +626,7 @@ fun GetterAppShell(
                         onDownloadClipboardUrl = { url ->
                             UserPreferencesManager.setLastIgnoredClipboardUrl(url)
                             detectedClipboardUrl = null
-                            if (TorrentFileHelper.isMagnetUri(url) || TorrentFileHelper.isTorrentUrl(url)) {
-                                currentDestination = AppDestination.TORRENTS
-                                launchTorrentParse(magnetOrUrl = url)
-                            } else {
-                                pendingPreFlight = PreFlightRequest(url = url)
-                            }
+                            pendingPreFlight = PreFlightRequest(url = url)
                         },
                         onDismissClipboardBanner = { url ->
                             UserPreferencesManager.setLastIgnoredClipboardUrl(url)
@@ -858,63 +662,6 @@ fun GetterAppShell(
                         onOpenBrowser = { currentDestination = AppDestination.BROWSER },
                         batterySaverEnabled = batterySaverEnabled,
                         onRequestDeleteAll = { showDeleteAllConfirmDialog = true }
-                    )
-                }
-
-                if (currentDestination == AppDestination.TORRENTS) {
-                    TorrentsScreen(
-                        torrents = torrents,
-                        engineError = torrentEngineError,
-                        networkSnapshot = networkSnapshot,
-                        nerdModeEnabled = nerdModeEnabled,
-                        onToggleNerdMode = { UserPreferencesManager.setNerdModeEnabled(!nerdModeEnabled) },
-                        batterySaverEnabled = batterySaverEnabled,
-                        onOpenAddMagnet = { showAddTorrentSourceDialog = true },
-                        onPickTorrentFile = { openTorrentFilePicker() },
-                        onPauseResume = { item ->
-                            if (item.status.isActiveTransfer) {
-                                TorrentEngineManager.pauseTorrent(item.infoHash)
-                            } else {
-                                TorrentEngineManager.resumeTorrent(item.infoHash, bypassMobilePolicy = true)
-                            }
-                        },
-                        onToggleSequential = { item, enabled ->
-                            TorrentEngineManager.toggleSequentialDownload(item.infoHash, enabled)
-                            Toast.makeText(
-                                context,
-                                if (enabled) tr("Sequential streaming enabled") else tr("Sequential streaming off"),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        },
-                        onPlayMedia = { item, fileItem ->
-                            TorrentEngineManager.streamOrOpenTorrentFile(context, item.infoHash, fileItem)
-                        },
-                        onOpenDetails = { item -> selectedTorrentForDetails = item },
-                        onRequestDelete = { item -> torrentPendingDelete = item },
-                        onPauseAll = {
-                            TorrentEngineManager.pauseAllActive()
-                            Toast.makeText(context, tr("Paused all active torrents"), Toast.LENGTH_SHORT).show()
-                        },
-                        onResumeAll = {
-                            TorrentEngineManager.resumeAllPaused()
-                            Toast.makeText(context, tr("Resumed paused torrents"), Toast.LENGTH_SHORT).show()
-                        },
-                        onBatchPause = { hashes -> TorrentEngineManager.pauseTorrents(hashes) },
-                        onBatchResume = { hashes -> TorrentEngineManager.resumeTorrents(hashes) },
-                        onBatchDelete = { hashes, deleteFiles -> TorrentEngineManager.deleteTorrents(hashes, deleteFiles) },
-                        onBatchForceRecheck = { hashes -> TorrentEngineManager.forceRecheckTorrents(hashes) },
-                        onBatchSetSequential = { hashes, enabled -> TorrentEngineManager.setSequentialForTorrents(hashes, enabled) },
-                        scheduleBannerText = scheduleBannerText,
-                        onOpenSchedulerDialog = { showSchedulerDialog = true }
-                    )
-                }
-
-                if (currentDestination == AppDestination.SEARCH) {
-                    SearchTab(
-                        onReviewDownload = { pendingPreFlight = it },
-                        onChooseVideoQuality = { mediaFinderUrl = it },
-                        onOpenTorrent = { launchTorrentParse(magnetOrUrl = it) },
-                        onOpenUrl = { openUrlInBrowser(it, inNewTab = true) }
                     )
                 }
 
@@ -977,10 +724,6 @@ fun GetterAppShell(
                     refererUrl = referer.ifBlank { null }
                 )
             },
-            onOpenTorrentSource = { torrentSrc ->
-                showAddDownloadDialog = false
-                launchTorrentParse(magnetOrUrl = torrentSrc)
-            },
             onOpenBatchImport = {
                 showAddDownloadDialog = false
                 showBatchImportDialog = true
@@ -1024,166 +767,6 @@ fun GetterAppShell(
         )
     }
 
-    if (showAddTorrentSourceDialog) {
-        AddTorrentSourceDialog(
-            onDismiss = { showAddTorrentSourceDialog = false },
-            onParseMagnet = { magnetOrUrl ->
-                showAddTorrentSourceDialog = false
-                launchTorrentParse(magnetOrUrl = magnetOrUrl)
-            },
-            onPickTorrentFile = {
-                showAddTorrentSourceDialog = false
-                openTorrentFilePicker()
-            }
-        )
-    }
-
-    if (torrentParseState != TorrentParseState.Idle) {
-        AddTorrentPreFlightDialog(
-            parseState = torrentParseState,
-            onDismiss = {
-                torrentParseJob?.cancel()
-                torrentParseState = TorrentParseState.Idle
-            },
-            onAddMagnetWithoutWaiting = { rawMagnet ->
-                torrentParseJob?.cancel()
-                torrentParseState = TorrentParseState.Idle
-                val existingTorrent = if (smartDuplicateDetection) {
-                    TorrentFileHelper.extractInfoHashFromMagnet(rawMagnet)?.let { TorrentEngineManager.findTorrent(it) }
-                } else null
-                if (existingTorrent != null) {
-                    pendingTorrentDuplicate = existingTorrent
-                    return@AddTorrentPreFlightDialog
-                }
-                TorrentEngineManager.addMagnetDirectly(
-                    magnetUri = rawMagnet,
-                    saveDirectoryPath = downloadDirectory,
-                    sequentialDownload = torrentDefaultSequential,
-                    context = context
-                )
-                currentDestination = AppDestination.TORRENTS
-                Toast.makeText(context, tr("Added magnet — fetching metadata…"), Toast.LENGTH_SHORT).show()
-            },
-            onRetryMetadata = { rawMagnet ->
-                launchTorrentParse(magnetOrUrl = rawMagnet)
-            },
-            onUseDebrid = {
-                torrentParseJob?.cancel()
-                torrentParseState = TorrentParseState.Idle
-                debridRequest = it
-            },
-            onConfirmStart = { preview, selectedIndices, saveDir, destinationTreeUri, sequential, startNow ->
-                torrentParseJob?.cancel()
-                torrentParseState = TorrentParseState.Idle
-                TorrentEngineManager.addTorrent(
-                    preview = preview,
-                    selectedFileIndices = selectedIndices,
-                    saveDirectoryPath = saveDir,
-                    destinationTreeUri = destinationTreeUri,
-                    sequentialDownload = sequential,
-                    startImmediately = startNow,
-                    context = context
-                )
-                currentDestination = AppDestination.TORRENTS
-                Toast.makeText(
-                    context,
-                    if (startNow) tr("Torrent started") else tr("Torrent added (paused)"),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        )
-    }
-
-    debridRequest?.let { request ->
-        DebridTorrentDialog(
-            request = request,
-            onDismiss = { debridRequest = null },
-            onAdded = {
-                debridRequest = null
-                currentDestination = AppDestination.DOWNLOADS
-            }
-        )
-    }
-
-    liveDetailsTorrent?.let { detailTorrent ->
-        TorrentDetailsBottomSheet(
-            task = detailTorrent,
-            onDismiss = { selectedTorrentForDetails = null },
-            onPauseResume = {
-                if (detailTorrent.status.isActiveTransfer) {
-                    TorrentEngineManager.pauseTorrent(detailTorrent.infoHash)
-                } else {
-                    TorrentEngineManager.resumeTorrent(detailTorrent.infoHash, bypassMobilePolicy = true)
-                }
-            },
-            onToggleSequential = { enabled ->
-                TorrentEngineManager.toggleSequentialDownload(detailTorrent.infoHash, enabled)
-            },
-            onUpdateSelectedFiles = { indices ->
-                TorrentEngineManager.updateFileSelection(detailTorrent.infoHash, indices)
-            },
-            onUpdateFilePriority = { fileIndex, priority ->
-                TorrentEngineManager.updateFilePriority(detailTorrent.infoHash, fileIndex, priority)
-            },
-            onUpdateSpeedLimits = { dlKbps, ulKbps ->
-                TorrentEngineManager.setTorrentSpeedLimits(detailTorrent.infoHash, dlKbps, ulKbps)
-            },
-            onForceReannounce = {
-                TorrentEngineManager.forceReannounce(detailTorrent.infoHash)
-            },
-            onAddCustomTrackers = { raw ->
-                TorrentEngineManager.addCustomTrackers(detailTorrent.infoHash, raw)
-            },
-            onExportToPublicDownloads = {
-                TorrentEngineManager.exportTorrentToPublicDownloads(detailTorrent.infoHash) { exportedCount, err ->
-                    val msg = when {
-                        err != null -> tr("Export failed: {0}", err)
-                        exportedCount > 0 -> tr("Exported {0} file(s) to Download/Getter", exportedCount)
-                        else -> tr("Already exporting…")
-                    }
-                    Toast.makeText(context, trDynamic(msg), Toast.LENGTH_SHORT).show()
-                }
-            },
-            onPlayOrOpenFile = { fileItem ->
-                TorrentEngineManager.streamOrOpenTorrentFile(context, detailTorrent.infoHash, fileItem)
-            },
-            onForceRecheck = {
-                TorrentEngineManager.forceRecheck(detailTorrent.infoHash)
-                Toast.makeText(context, tr("Rechecking pieces…"), Toast.LENGTH_SHORT).show()
-            },
-            onDelete = {
-                selectedTorrentForDetails = null
-                torrentPendingDelete = detailTorrent
-            },
-            onSchedule = { torrentToSchedule = detailTorrent },
-            onCancelSchedule = {
-                TorrentEngineManager.cancelTorrentSchedule(detailTorrent.infoHash, context)
-                Toast.makeText(context, tr("Schedule removed"), Toast.LENGTH_SHORT).show()
-            }
-        )
-    }
-
-    torrentPendingDelete?.let { targetTorrent ->
-        TorrentDeleteDialog(
-            task = targetTorrent,
-            onDismiss = { torrentPendingDelete = null },
-            onConfirmDelete = { deleteFiles ->
-                TorrentEngineManager.deleteTorrent(
-                    infoHash = targetTorrent.infoHash,
-                    deleteFilesFromDisk = deleteFiles
-                )
-                torrentPendingDelete = null
-                Toast.makeText(
-                    context,
-                    if (deleteFiles) tr("Torrent and files deleted") else tr("Torrent removed from list"),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        )
-    }
-
-    TorrentStreamBufferingWindow()
-
     if (showBatchImportDialog) {
         BatchImportDialog(
             defaultThreads = maxConnections,
@@ -1226,8 +809,6 @@ fun GetterAppShell(
             }
         )
     }
-
-    SourcesSheet(sourcesModel, onOpenPage = { openUrlInBrowser(it, inNewTab = true) })
 
     if (showSpeedLimitDialog) {
         SpeedLimitSettingDialog(onDismiss = { showSpeedLimitDialog = false })
@@ -1409,7 +990,6 @@ fun GetterAppShell(
             },
             onConfirmEnable = {
                 UserPreferencesManager.setBandwidthPriorityMode(true)
-                TorrentEngineManager.applyEngineSettings()
                 showBandwidthPriorityPermissionDialog = false
                 Toast.makeText(context, tr("Bandwidth Priority Mode enabled"), Toast.LENGTH_SHORT).show()
             },
@@ -1483,17 +1063,17 @@ fun GetterAppShell(
     }
 
     pendingDirectStreamVlcTipTask?.let { streamTask ->
-        TorrentVlcStreamingTipDialog(
+        VlcStreamingTipDialog(
             fileName = streamTask.title,
             recommendationText = tr("For the smoothest live playback and seeking while downloading videos, we recommend VLC Media Player."),
             onDismiss = { pendingDirectStreamVlcTipTask = null },
             onStreamWithVlc = { dontShowAgain ->
-                if (dontShowAgain) UserPreferencesManager.setTorrentVlcTipDismissed(true)
+                if (dontShowAgain) UserPreferencesManager.setMediaVlcTipDismissed(true)
                 pendingDirectStreamVlcTipTask = null
                 DownloadManagerCore.streamMediaDownload(context, streamTask.id, VLC_PACKAGE_NAME)
             },
             onContinueDefault = { dontShowAgain ->
-                if (dontShowAgain) UserPreferencesManager.setTorrentVlcTipDismissed(true)
+                if (dontShowAgain) UserPreferencesManager.setMediaVlcTipDismissed(true)
                 pendingDirectStreamVlcTipTask = null
                 DownloadManagerCore.streamMediaDownload(context, streamTask.id, preferredPlayerPackage = null)
             }
@@ -1519,43 +1099,6 @@ fun GetterAppShell(
             onDismiss = { pendingDuplicate = null },
             onDownloadAnyway = dup.onProceedAnyway,
             onRedownloadExisting = dup.onRedownloadExisting
-        )
-    }
-
-    pendingTorrentDuplicate?.let { existing ->
-        AlertDialog(
-            onDismissRequest = { pendingTorrentDuplicate = null },
-            title = { Text(tr("Already added")) },
-            text = { Text(tr("\u201C{0}\u201D is already in your torrents.", existing.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingTorrentDuplicate = null
-                    currentDestination = AppDestination.TORRENTS
-                    selectedTorrentForDetails = existing
-                }) { Text(tr("Show"), maxLines = 1, softWrap = false) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingTorrentDuplicate = null }) {
-                    Text(tr("Close"), maxLines = 1, softWrap = false)
-                }
-            }
-        )
-    }
-
-    torrentToSchedule?.let { torrent ->
-        ScheduleDownloadDialog(
-            taskCount = 1,
-            singleTaskTitle = torrent.name,
-            onDismiss = { torrentToSchedule = null },
-            onSchedule = { epochMs ->
-                TorrentEngineManager.scheduleTorrentStart(torrent.infoHash, epochMs, context)
-                torrentToSchedule = null
-                Toast.makeText(
-                    context,
-                    tr("Scheduled for {0}", DownloadScheduler.formatScheduledEpoch(epochMs)),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
         )
     }
 
