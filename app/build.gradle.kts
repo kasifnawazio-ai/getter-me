@@ -82,11 +82,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.getter"
+        applicationId = "com.getter.me"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.1.0"
+        versionCode = 15
+        versionName = "1.1.0-me.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updateManifestUrl\"")
@@ -286,11 +286,19 @@ tasks.register("prepareGitHubRelease") {
     group = "distribution"
     description = "Builds and collects the per-CPU and universal APKs for a GitHub release."
     dependsOn("assembleRelease")
+    doFirst {
+        check(hasReleaseSigning && derivedCertSha256.isNotBlank()) {
+            "A valid release keystore is required. Configure GETTER_STORE_FILE, GETTER_STORE_PASSWORD, GETTER_KEY_ALIAS and GETTER_KEY_PASSWORD."
+        }
+    }
     doLast {
         val versionName = android.defaultConfig.versionName!!
         val versionCode = android.defaultConfig.versionCode!!
         val tag = "v$versionName"
-        val downloadBase = "https://github.com/Boostryx/getter/releases/download/$tag"
+        val githubRepository = System.getenv("GITHUB_REPOSITORY")
+            ?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) }
+            ?: "Boostryx/getter"
+        val downloadBase = "https://github.com/$githubRepository/releases/download/$tag"
         val apkDir = layout.buildDirectory.dir("outputs/apk/release").get().asFile
         val outDir = layout.buildDirectory.dir("github-release/$tag").get().asFile
         outDir.deleteRecursively()
@@ -327,7 +335,7 @@ tasks.register("prepareGitHubRelease") {
                 "  \"apks\": {\n$apksJson\n  },\n" +
                 "  \"changelog\": ${releaseJsonString(changelog)},\n" +
                 "  \"mandatory\": false,\n" +
-                "  \"releasePageUrl\": ${releaseJsonString("https://github.com/Boostryx/getter/releases/tag/$tag")}\n" +
+                "  \"releasePageUrl\": ${releaseJsonString("https://github.com/$githubRepository/releases/tag/$tag")}\n" +
                 "}\n"
         )
 
