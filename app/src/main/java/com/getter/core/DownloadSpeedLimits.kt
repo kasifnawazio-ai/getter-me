@@ -132,20 +132,6 @@ private fun DownloadManagerCore.fairShareTick(lastBytes: HashMap<String, Long>, 
     lastBytes.keys.retainAll(activeIds)
     stallDetector.retainOnly(activeIds)
 
-    val directGroup = if (inputs.isEmpty()) {
-        null
-    } else {
-        BandwidthCoordinator.Group(
-            weight = inputs.sumOf { it.weight.coerceAtLeast(1) },
-            measuredBps = inputs.sumOf { it.measuredBps },
-            ownCapBps = if (inputs.all { it.ownCapBps > 0L }) inputs.sumOf { it.ownCapBps } else 0L
-        )
-    }
-    val globalCapBps = effectiveGlobalSpeedLimitKbps().toLong() * 1024L
-    if (BandwidthCoordinator.tick(directGroup, globalCapBps)) {
-        refreshDynamicRateLimits()
-    }
-
     val shares = fairShareAllocator.allocate(inputs, hardCapacityBps = globalTokenBucket.getRateKbps().toLong() * 1024L)
     for (id in fairShareKbps.keys.toList()) {
         if (!shares.containsKey(id)) {
