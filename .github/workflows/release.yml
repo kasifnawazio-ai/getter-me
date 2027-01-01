@@ -1,12 +1,7 @@
 name: Signed production release
 
 on:
-  workflow_dispatch:
-  push:
-    tags:
-      - "v*-me.*"
-  release:
-    types: [published]
+  create:
 
 permissions:
   contents: write
@@ -17,6 +12,7 @@ concurrency:
 
 jobs:
   release:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     name: Build, sign and publish APKs
     runs-on: ubuntu-latest
     timeout-minutes: 60
