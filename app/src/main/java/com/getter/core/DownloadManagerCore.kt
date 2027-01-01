@@ -1428,7 +1428,7 @@ object DownloadManagerCore {
 
                 val needsNoSlot = isLiveSource(entity.extractorSourceUrl)
                 if (activeSlots >= maxConcurrent && !needsNoSlot) {
-                    if (queuedOldestFirst.none { runsBesideQueue(it.extractorSourceUrl, it.downloadMode) }) break
+                    if (queuedOldestFirst.none { isLiveSource(it.extractorSourceUrl) }) break
                     continue
                 }
 
