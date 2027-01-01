@@ -117,9 +117,14 @@ class BackupFileTest {
 
     @Test
     fun settingsOfWrongTypeOrWithUnknownNameAreSkipped() {
-        val text = """{"app":"Getter","format":1,"settings":{
-            "pref_wifi_only":"yes","pref_max_threads":true,"pref_theme_style":3,
-            "pref_nerd_mode":true,"pref_daily_cellular_used_bytes":7,"something":"else"}}"""
+        val settings = JSONObject()
+            .put(UserPreferencesManager.KEY_WIFI_ONLY, "yes")
+            .put(UserPreferencesManager.KEY_MAX_THREADS, true)
+            .put(UserPreferencesManager.KEY_THEME_STYLE, 3)
+            .put(UserPreferencesManager.KEY_NERD_MODE, true)
+            .put(UserPreferencesManager.KEY_DAILY_CELLULAR_USED_BYTES, 7)
+            .put("something", "else")
+        val text = JSONObject().put("app", "Getter").put("format", 1).put("settings", settings).toString()
         assertEquals(mapOf<String, Any>(UserPreferencesManager.KEY_NERD_MODE to true), BackupFile.read(text).settings)
     }
 
