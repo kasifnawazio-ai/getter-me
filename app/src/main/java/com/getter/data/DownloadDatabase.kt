@@ -88,217 +88,6 @@ data class DownloadSegmentEntity(
     val trackType: String = "MAIN"
 )
 
-@Entity(
-    tableName = "torrent_tasks",
-    indices = [
-        Index(value = ["status"]),
-        Index(value = ["createdAt"])
-    ]
-)
-data class TorrentTaskEntity(
-    @PrimaryKey
-    val infoHash: String,
-    val name: String,
-    val magnetUri: String?,
-    val torrentFilePath: String?,
-    val resumeDataPath: String?,
-    val savePath: String,
-    val totalSizeBytes: Long,
-    val selectedSizeBytes: Long,
-    val downloadedBytes: Long,
-    val uploadedBytes: Long,
-    val pieceCount: Int,
-    val pieceLength: Int,
-    val status: String,
-    val sequentialDownload: Boolean,
-    val selectedFileIndicesCsv: String?,
-    val errorMessage: String?,
-    val createdAt: Long,
-    val updatedAt: Long,
-    val maxDownloadKbps: Int = 0,
-    val maxUploadKbps: Int = 0,
-    val filePrioritiesCsv: String? = null,
-    val exportedToPublic: Boolean = false,
-    val destinationTreeUri: String? = null,
-    val priority: Int = 1
-)
-
-@Dao
-interface TorrentDao {
-
-    @Query("SELECT * FROM torrent_tasks ORDER BY createdAt DESC")
-    fun observeAllTorrents(): Flow<List<TorrentTaskEntity>>
-
-    @Query("SELECT * FROM torrent_tasks ORDER BY createdAt DESC")
-    suspend fun getAllTorrentsOnce(): List<TorrentTaskEntity>
-
-    @Query("SELECT * FROM torrent_tasks WHERE infoHash = :infoHash LIMIT 1")
-    suspend fun getTorrentByHash(infoHash: String): TorrentTaskEntity?
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertTorrent(entity: TorrentTaskEntity)
-
-    @Query(
-        """
-        UPDATE torrent_tasks
-        SET name = :name,
-            totalSizeBytes = :totalSizeBytes,
-            selectedSizeBytes = :selectedSizeBytes,
-            downloadedBytes = :downloadedBytes,
-            uploadedBytes = :uploadedBytes,
-            pieceCount = :pieceCount,
-            pieceLength = :pieceLength,
-            status = :status,
-            errorMessage = :errorMessage,
-            updatedAt = :updatedAt
-        WHERE infoHash = :infoHash
-        """
-    )
-    suspend fun updateTorrentProgress(
-        infoHash: String,
-        name: String,
-        totalSizeBytes: Long,
-        selectedSizeBytes: Long,
-        downloadedBytes: Long,
-        uploadedBytes: Long,
-        pieceCount: Int,
-        pieceLength: Int,
-        status: String,
-        errorMessage: String?,
-        updatedAt: Long = System.currentTimeMillis()
-    )
-
-    @Query(
-        """
-        UPDATE torrent_tasks
-        SET status = :status,
-            errorMessage = :errorMessage,
-            updatedAt = :updatedAt
-        WHERE infoHash = :infoHash
-        """
-    )
-    suspend fun updateTorrentStatus(
-        infoHash: String,
-        status: String,
-        errorMessage: String? = null,
-        updatedAt: Long = System.currentTimeMillis()
-    )
-
-    @Query(
-        """
-        UPDATE torrent_tasks
-        SET sequentialDownload = :sequential,
-            updatedAt = :updatedAt
-        WHERE infoHash = :infoHash
-        """
-    )
-    suspend fun updateSequentialDownload(
-        infoHash: String,
-        sequential: Boolean,
-        updatedAt: Long = System.currentTimeMillis()
-    )
-
-    @Query(
-        """
-        UPDATE torrent_tasks
-        SET selectedFileIndicesCsv = :selectedCsv,
-            selectedSizeBytes = :selectedSizeBytes,
-            updatedAt = :updatedAt
-        WHERE infoHash = :infoHash
-        """
-    )
-    suspend fun updateSelectedFiles(
-        infoHash: String,
-        selectedCsv: String?,
-        selectedSizeBytes: Long,
-        updatedAt: Long = System.currentTimeMillis()
-    )
-
-    @Query(
-        """
-        UPDATE torrent_tasks
-        SET torrentFilePath = COALESCE(:torrentFilePath, torrentFilePath),
-            resumeDataPath = COALESCE(:resumeDataPath, resumeDataPath),
-            updatedAt = :updatedAt
-        WHERE infoHash = :infoHash
-        """
-    )
-    suspend fun updateMetadataPaths(
-        infoHash: String,
-        torrentFilePath: String?,
-        resumeDataPath: String?,
-        updatedAt: Long = System.currentTimeMillis()
-    )
-
-    @Query(
-        """
-        UPDATE torrent_tasks
-        SET maxDownloadKbps = :maxDownloadKbps,
-            maxUploadKbps = :maxUploadKbps,
-            updatedAt = :updatedAt
-        WHERE infoHash = :infoHash
-        """
-    )
-    suspend fun updateSpeedLimits(
-        infoHash: String,
-        maxDownloadKbps: Int,
-        maxUploadKbps: Int,
-        updatedAt: Long = System.currentTimeMillis()
-    )
-
-    @Query(
-        """
-        UPDATE torrent_tasks
-        SET priority = :priority,
-            updatedAt = :updatedAt
-        WHERE infoHash = :infoHash
-        """
-    )
-    suspend fun updatePriority(
-        infoHash: String,
-        priority: Int,
-        updatedAt: Long = System.currentTimeMillis()
-    )
-
-    @Query(
-        """
-        UPDATE torrent_tasks
-        SET selectedFileIndicesCsv = :selectedCsv,
-            filePrioritiesCsv = :filePrioritiesCsv,
-            selectedSizeBytes = :selectedSizeBytes,
-            updatedAt = :updatedAt
-        WHERE infoHash = :infoHash
-        """
-    )
-    suspend fun updateFilePriorities(
-        infoHash: String,
-        selectedCsv: String?,
-        filePrioritiesCsv: String?,
-        selectedSizeBytes: Long,
-        updatedAt: Long = System.currentTimeMillis()
-    )
-
-    @Query(
-        """
-        UPDATE torrent_tasks
-        SET exportedToPublic = :exported,
-            updatedAt = :updatedAt
-        WHERE infoHash = :infoHash
-        """
-    )
-    suspend fun updateExportedToPublic(
-        infoHash: String,
-        exported: Boolean,
-        updatedAt: Long = System.currentTimeMillis()
-    )
-
-    @Query("DELETE FROM torrent_tasks WHERE infoHash = :infoHash")
-    suspend fun deleteTorrentByHash(infoHash: String)
-
-    @Query("DELETE FROM torrent_tasks")
-    suspend fun deleteAllTorrents()
-}
-
 @Dao
 interface DownloadDao {
 
@@ -662,16 +451,14 @@ interface DownloadDao {
 @Database(
     entities = [
         DownloadTaskEntity::class,
-        DownloadSegmentEntity::class,
-        TorrentTaskEntity::class
+        DownloadSegmentEntity::class
     ],
-    version = 11,
+    version = 12,
     // Writes app/schemas/<db>/<version>.json so future migrations can be tested against it.
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun downloadDao(): DownloadDao
-    abstract fun torrentDao(): TorrentDao
 
     companion object {
         private const val DATABASE_NAME = "getter_room.db"
@@ -800,6 +587,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Remove obsolete torrent persistence while retaining all normal download history.
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `torrent_tasks`")
+            }
+        }
+
         internal val MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -810,7 +604,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
-            MIGRATION_10_11
+            MIGRATION_10_11,
+            MIGRATION_11_12
         )
 
         @Volatile
