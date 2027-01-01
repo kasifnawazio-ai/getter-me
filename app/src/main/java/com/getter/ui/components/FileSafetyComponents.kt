@@ -493,7 +493,7 @@ fun FileSafetySettingsCard(
                         style = MaterialTheme.typography.titleSmall
                     )
                     Text(
-                        text = tr("Automatically scans finished downloads and torrents on your device for disguised extensions, risky installers, and unsafe archives"),
+                        text = tr("Automatically scans finished downloads on your device for disguised extensions, risky installers, and unsafe archives"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
