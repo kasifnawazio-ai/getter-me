@@ -51,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.getter.core.tr
-import com.getter.search.added.SourceChecker
 
 // Copy / Share / Edit for the page's address, and Paste & Go when the clipboard holds one.
 @Composable
@@ -176,55 +175,5 @@ internal fun BlockedOpenPill(
                 }
             }
         }
-    }
-}
-
-/** Helps on Jackett's pages on GitHub: what to do in the folder with all sites, and a button on the page of one. */
-@Composable
-internal fun AddToSearchHelp(url: String, visible: Boolean, onAdd: () -> Unit, onShowList: () -> Unit, modifier: Modifier = Modifier) {
-    var isHidden by rememberSaveable { mutableStateOf(false) }
-    Box(contentAlignment = Alignment.BottomCenter, modifier = modifier) {
-        AddToSearchButton(visible && SourceChecker.isSiteFileLink(url), onAdd)
-        AnimatedVisibility(
-            visible = visible && !isHidden && SourceChecker.isSiteFolderLink(url),
-            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp,
-                modifier = Modifier.widthIn(max = 480.dp)
-            ) {
-                Column(modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 4.dp, bottom = 6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            tr("Tap a site here, then \"Add to Search\" on its page."), style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(onClick = { isHidden = true }) { Icon(Icons.Default.Close, contentDescription = tr("Hide")) }
-                    }
-                    TextButton(onClick = onShowList, modifier = Modifier.offset(x = (-12).dp)) { Text(tr("Show the easy list instead")) }
-                }
-            }
-        }
-    }
-}
-
-/** Over the page of a site's file, so that nobody has to copy its link. */
-@Composable
-private fun AddToSearchButton(visible: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
-        modifier = modifier
-    ) {
-        ExtendedFloatingActionButton(
-            onClick = onClick,
-            // This kind of button is read out by its icon.
-            icon = { Icon(Icons.Default.Add, contentDescription = tr("Add to Search")) },
-            text = { Text(tr("Add to Search"), maxLines = 1) },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        )
     }
 }
