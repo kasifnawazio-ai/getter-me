@@ -1,8 +1,6 @@
 package com.getter.core
 
 import com.getter.data.DownloadDao
-import com.getter.torrent.onNetworkOrPolicyChanged
-import com.getter.torrent.onNetworkOrPolicyChangedSuspend
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 import kotlinx.coroutines.launch
@@ -14,7 +12,6 @@ fun DownloadManagerCore.onNetworkOrPolicyChanged() {
     scope.launch {
         enforceNetworkAndDataPolicy()
     }
-    com.getter.torrent.TorrentEngineManager.onNetworkOrPolicyChanged()
 }
 
 fun DownloadManagerCore.isStreamUpstreamAllowed(taskId: String): Boolean {
@@ -177,7 +174,6 @@ suspend fun DownloadManagerCore.onNetworkOrPolicyChangedSuspend() {
     refreshDynamicRateLimits()
     refreshSchedulerState()
     enforceNetworkAndDataPolicy()
-    com.getter.torrent.TorrentEngineManager.onNetworkOrPolicyChangedSuspend()
 }
 
 internal fun DownloadManagerCore.evaluateDataPolicyBlockReason(
