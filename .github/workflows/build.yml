@@ -1,4 +1,4 @@
-name: Build, test and upload debug APK
+name: Build and test (no APK publishing)
 
 on:
   workflow_dispatch:
@@ -31,12 +31,5 @@ jobs:
           cache: gradle
 
       - name: Unit tests and debug build
-        run: ./gradlew testDebugUnitTest assembleDebug --console=plain
+        run: ./gradlew testDebugUnitTest compileDebugAndroidTestKotlin assembleDebug --console=plain
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: getter-me-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
