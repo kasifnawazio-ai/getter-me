@@ -3,9 +3,6 @@ package com.getter.core
 import android.content.Context
 import android.content.Intent
 import com.getter.service.DownloadForegroundService
-import com.getter.torrent.checkAndStartScheduledTorrents
-import com.getter.torrent.pauseDownloadingForSchedule
-import com.getter.torrent.resumeAfterSchedule
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
@@ -21,7 +18,6 @@ fun DownloadManagerCore.resumeScheduledQueue() {
 
 suspend fun DownloadManagerCore.resumeScheduledQueueSuspend() {
     awaitInitialized()
-    runCatching { com.getter.torrent.TorrentEngineManager.resumeAfterSchedule() }
     val dao = downloadDao
     if (dao != null) {
         val schedulerPausedIds = readSchedulerPausedIds()
@@ -91,7 +87,6 @@ suspend fun DownloadManagerCore.pauseAllForScheduleSuspend() {
         writeSchedulerPausedIds(readSchedulerPausedIds() + activeIds)
     }
     pauseAllActiveSuspend()
-    runCatching { com.getter.torrent.TorrentEngineManager.pauseDownloadingForSchedule() }
     val ctx = appContext ?: return
     if (DownloadForegroundService.isRunning) {
         runCatching {
@@ -180,7 +175,6 @@ fun DownloadManagerCore.checkAndStartScheduledTasks() {
 
 suspend fun DownloadManagerCore.checkAndStartScheduledTasksSuspend() {
     awaitInitialized()
-    runCatching { com.getter.torrent.TorrentEngineManager.checkAndStartScheduledTorrents() }
     val now = System.currentTimeMillis()
     val dueTasks = _activeDownloads.value.filter {
         val sched = it.scheduledStartTime
