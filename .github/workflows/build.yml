@@ -1,9 +1,10 @@
 name: Build and test
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "redesign/**"]
     paths-ignore:
       - "**.md"
       - "docs/**"
@@ -31,3 +32,11 @@ jobs:
 
       - name: Unit tests and debug build
         run: ./gradlew testDebugUnitTest assembleDebug --console=plain
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: getter-me-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
