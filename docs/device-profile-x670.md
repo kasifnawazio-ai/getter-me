@@ -31,8 +31,8 @@ The official Infinix Note 12 G96 specification identifies model X670, the Helio 
 ## Build decisions
 
 - Package ID stays `com.getter.me`, preserving update compatibility with the existing Getter ME installation.
-- Only the `arm64-v8a` ABI is allowed in native packaging and release splits.
-- Universal, `armeabi-v7a` and `x86_64` release APKs are disabled.
+- The production ABI split includes only `arm64-v8a`; the universal APK is disabled.
+- No `armeabi-v7a` or `x86_64` release APK is produced. Debug builds are CI/development outputs and are not published.
 - The release update manifest lists only `arm64-v8a` and deliberately has no universal fallback. The updater will not offer this APK to a device whose reported ABI list does not contain `arm64-v8a`.
 - Release CI verifies exactly one APK, the application ID, the Android 13 minimum SDK and the APK signature.
 - The on-device smoke-test script checks the reported manufacturer/model, ABI and SDK before installing.
