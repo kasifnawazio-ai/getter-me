@@ -14,10 +14,10 @@ adb get-state >/dev/null 2>&1 || { echo "No phone found. Connect one with USB de
 ./gradlew testDebugUnitTest assembleRelease
 
 model="$(adb shell getprop ro.product.model | tr -d '\r')"
-manufacturer="$(adb shell getprop ro.product.manufacturer | tr -d '\r')"
+manufacturer="$(adb shell getprop ro.product.manufacturer | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
 abi="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
 sdk="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-if [ "$manufacturer" != "Infinix" ] || [[ "$model" != *"X670"* ]]; then
+if [ "$manufacturer" != "infinix" ] || [[ "$model" != *"X670"* ]]; then
     echo "This smoke test is restricted to the Infinix X670. Detected: $manufacturer $model"; exit 1
 fi
 if [ "$abi" != "arm64-v8a" ] || [ "$sdk" -lt 33 ]; then
