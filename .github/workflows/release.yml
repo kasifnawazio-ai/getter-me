@@ -11,15 +11,110 @@ on:
       - "release/*"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: production-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  verify-prerequisites:
     if: (github.ref_type == 'tag' && startsWith(github.ref_name, 'v')) || (github.ref_type == 'branch' && startsWith(github.ref_name, 'release/'))
+    name: Verify exact-commit CI and security checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPOSITORY: ${{ github.repository }}
+      TARGET_SHA: ${{ github.sha }}
+
+    steps:
+      - name: Require successful default-branch checks for this exact commit
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          REPOSITORY_JSON="$(curl --fail --silent --show-error --location \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "$GITHUB_API_URL/repos/$GH_REPOSITORY")"
+          DEFAULT_BRANCH="$(jq -r '.default_branch // empty' <<<"$REPOSITORY_JSON")"
+          if [[ -z "$DEFAULT_BRANCH" ]]; then
+            echo "::error::Could not determine the repository default branch"
+            exit 1
+          fi
+
+          ENCODED_BRANCH="$(jq -rn --arg value "$DEFAULT_BRANCH" '$value | @uri')"
+          WORKFLOWS=("build.yml" "codeql.yml" "osv-scanner.yml")
+          MAX_ATTEMPTS=40
+          SLEEP_SECONDS=30
+
+          echo "Release target: $TARGET_SHA"
+          echo "Required checks must come from push runs on default branch: $DEFAULT_BRANCH"
+
+          for ((attempt = 1; attempt <= MAX_ATTEMPTS; attempt++)); do
+            ALL_READY=true
+
+            for WORKFLOW in "${WORKFLOWS[@]}"; do
+              RESPONSE="$(curl --fail --silent --show-error --location \
+                -H "Accept: application/vnd.github+json" \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                "$GITHUB_API_URL/repos/$GH_REPOSITORY/actions/workflows/$WORKFLOW/runs?head_sha=$TARGET_SHA&branch=$ENCODED_BRANCH&event=push&per_page=100")"
+
+              LATEST_RUN="$(jq -c \
+                --arg sha "$TARGET_SHA" \
+                --arg branch "$DEFAULT_BRANCH" \
+                '[.workflow_runs[]? | select(.head_sha == $sha and .head_branch == $branch and .event == "push")] | sort_by(.created_at) | last // empty' \
+                <<<"$RESPONSE")"
+
+              if [[ -z "$LATEST_RUN" ]]; then
+                echo "Waiting: $WORKFLOW has no matching push run for $TARGET_SHA on $DEFAULT_BRANCH"
+                ALL_READY=false
+                continue
+              fi
+
+              RUN_STATUS="$(jq -r '.status // empty' <<<"$LATEST_RUN")"
+              RUN_CONCLUSION="$(jq -r '.conclusion // empty' <<<"$LATEST_RUN")"
+              RUN_URL="$(jq -r '.html_url // empty' <<<"$LATEST_RUN")"
+
+              if [[ "$RUN_STATUS" == "completed" && "$RUN_CONCLUSION" == "success" ]]; then
+                echo "Passed: $WORKFLOW — $RUN_URL"
+              elif [[ "$RUN_STATUS" == "completed" ]]; then
+                echo "::error::$WORKFLOW did not succeed for $TARGET_SHA (conclusion: $RUN_CONCLUSION). See $RUN_URL"
+                exit 1
+              else
+                echo "Waiting: $WORKFLOW is $RUN_STATUS — $RUN_URL"
+                ALL_READY=false
+              fi
+            done
+
+            if [[ "$ALL_READY" == "true" ]]; then
+              echo "All required checks passed for exact commit $TARGET_SHA."
+              exit 0
+            fi
+
+            if (( attempt == MAX_ATTEMPTS )); then
+              echo "::error::Timed out waiting for exact-commit CI and security checks."
+              exit 1
+            fi
+
+            echo "Attempt $attempt/$MAX_ATTEMPTS; retrying in $SLEEP_SECONDS seconds."
+            sleep "$SLEEP_SECONDS"
+          done
+
+  release:
+    needs: verify-prerequisites
+    if: (github.ref_type == 'tag' && startsWith(github.ref_name, 'v')) || (github.ref_type == 'branch' && startsWith(github.ref_name, 'release/'))
+    name: Build, sign and publish APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
     name: Build, sign and publish APKs
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -92,8 +187,8 @@ jobs:
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "Building Getter ME v$VERSION_NAME (versionCode $VERSION_CODE)"
 
-      - name: Run unit tests and prepare signed release APKs
-        run: ./gradlew testDebugUnitTest prepareGitHubRelease --console=plain
+      - name: Prepare signed release APKs
+        run: ./gradlew prepareGitHubRelease --console=plain
 
       - name: Verify APK signatures and create release ZIP
         shell: bash
