@@ -40,7 +40,7 @@ private fun flexFont(
     R.font.google_sans_flex,
     weight,
     variationSettings = FontVariation.Settings(
-        FontVariation.weight(weight),
+        FontVariation.weight(weight.weight),
         FontVariation.Setting("ROND", roundness),
         FontVariation.Setting("opsz", opticalSize),
         FontVariation.Setting("wdth", 100f)
