@@ -13,12 +13,13 @@ plugins {
 }
 
 /*
- * Enables a reproducible dependency lockfile for CI vulnerability scanning.
- * The lockfile is generated on the runner and does not alter the published APK
- * unless an explicit dependency lock is committed.
+ * Lock all app configurations and require committed lock state.
+ * To intentionally refresh resolved versions, run:
+ * ./gradlew :app:dependencies --write-locks
  */
 dependencyLocking {
     lockAllConfigurations()
+    lockMode.set(LockMode.STRICT)
 }
 
 val keystoreProps = Properties().apply {
