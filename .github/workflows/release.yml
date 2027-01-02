@@ -234,22 +234,18 @@ jobs:
           (( ${#APKS[@]} == 1 )) || { echo "::error::Expected exactly one X670 arm64 APK, found ${#APKS[@]}"; exit 1; }
           APK="${APKS[0]}"
           [[ "$(basename "$APK")" == "Getter-v${VERSION_NAME}-arm64-v8a.apk" ]] || { echo "::error::Unexpected APK filename: $APK"; exit 1; }
-          # Re-sign explicitly with all standard APK schemes. Release CI previously
-          # observed v3-only output despite Gradle's v1/v2/v3 signing flags.
-          "$APK_SIGNER" sign \
-            --ks "$GETTER_STORE_FILE" \
-            --ks-key-alias "$GETTER_KEY_ALIAS" \
-            --ks-pass env:GETTER_STORE_PASSWORD \
-            --key-pass env:GETTER_KEY_PASSWORD \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled true \
-            "$APK"
+          # Gradle already signs the release APK with the configured release key.
+          # This app has minSdk 33, so every supported device understands APK
+          # Signature Scheme v3. v1 exists for legacy Android releases below API 24;
+          # requiring it here is unnecessary. Do not re-sign the packaged APK:
+          # preserve the signature produced by the Android Gradle Plugin.
           VERIFY_OUTPUT="$("$APK_SIGNER" verify --verbose --print-certs "$APK")"
           echo "$VERIFY_OUTPUT"
-          grep -Fq "Verified using v1 scheme (JAR signing): true" <<<"$VERIFY_OUTPUT" || { echo "::error::APK v1 signature is missing"; exit 1; }
-          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" <<<"$VERIFY_OUTPUT" || { echo "::error::APK v2 signature is missing"; exit 1; }
-          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" <<<"$VERIFY_OUTPUT" || { echo "::error::APK v3 signature is missing"; exit 1; }
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" <<<"$VERIFY_OUTPUT" || { echo "::error::APK v3 signature is missing or invalid"; exit 1; }
+          EXPECTED_CERT_SHA256="$(keytool -exportcert -keystore "$GETTER_STORE_FILE" -storepass "$GETTER_STORE_PASSWORD" -alias "$GETTER_KEY_ALIAS" | sha256sum | awk '{print toupper($1)}')"
+          APK_CERT_SHA256="$(sed -nE 's/.*certificate SHA-256 digest: ([[:xdigit:]]{64}).*/\1/p' <<<"$VERIFY_OUTPUT" | head -n 1 | tr '[:lower:]' '[:upper:]')"
+          [[ -n "$APK_CERT_SHA256" && "$APK_CERT_SHA256" == "$EXPECTED_CERT_SHA256" ]] || { echo "::error::APK signer certificate does not match the configured release keystore"; exit 1; }
+          echo "Verified APK v3 signature and release certificate identity: $APK_CERT_SHA256"
           AAPT="$(dirname "$APK_SIGNER")/aapt"
           [[ -x "$AAPT" ]] || { echo "::error::Android aapt was not found"; exit 1; }
           BADGING="$("$AAPT" dump badging "$APK")"
