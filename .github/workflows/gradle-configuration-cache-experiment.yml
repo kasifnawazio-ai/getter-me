@@ -24,7 +24,7 @@ jobs:
     name: Test configuration cache on non-signing debug tasks
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # This is intentionally experimental and must not gate production CI.
+    # Experimental only: do not enable global Configuration Cache or apply it to signed release tasks.
     continue-on-error: true
     steps:
       - name: Check out source
