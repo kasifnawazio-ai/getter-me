@@ -192,7 +192,7 @@ _No names yet. You could be the first!_
 | [FFmpeg](https://ffmpeg.org/) | Merging audio and video, MP3 conversion | LGPL-2.1+ / GPL |
 | Jetpack Compose, Room, WebKit and Kotlin Coroutines | UI, storage, browser and concurrency | Apache-2.0 |
 | [Mister Download Manager](https://github.com/anefzaoui/misterdownloadmanager) | Browser link capture script and file-type list (adapted) | GPL-3.0-or-later |
-| Barlow, Chakra Petch, JetBrains Mono, Montserrat, Orbitron, Poppins and Space Grotesk | App fonts | [OFL-1.1](licenses/fonts) |
+| Google Sans Flex | App typography (variable weight, optical size, grade and roundedness) | [OFL-1.1](app/src/main/assets/licenses/GoogleSansFlex-OFL.txt) |
 
 Copyright notices and details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
