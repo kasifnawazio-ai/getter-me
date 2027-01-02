@@ -13,9 +13,18 @@ adb get-state >/dev/null 2>&1 || { echo "No phone found. Connect one with USB de
 
 ./gradlew testDebugUnitTest assembleRelease
 
+model="$(adb shell getprop ro.product.model | tr -d '\r')"
+manufacturer="$(adb shell getprop ro.product.manufacturer | tr -d '\r')"
 abi="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
-apk="app/build/outputs/apk/release/app-$abi-release.apk"
-[ -f "$apk" ] || apk="app/build/outputs/apk/release/app-universal-release.apk"
+sdk="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+if [ "$manufacturer" != "Infinix" ] || [[ "$model" != *"X670"* ]]; then
+    echo "This smoke test is restricted to the Infinix X670. Detected: $manufacturer $model"; exit 1
+fi
+if [ "$abi" != "arm64-v8a" ] || [ "$sdk" -lt 33 ]; then
+    echo "Expected arm64-v8a and Android 13/API 33+. Detected ABI=$abi SDK=$sdk"; exit 1
+fi
+apk="app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+[ -f "$apk" ] || { echo "X670 arm64 release APK was not produced."; exit 1; }
 echo "Installing $apk"
 adb install -r "$apk"
 
