@@ -101,7 +101,7 @@ jobs:
                 forceRun = true;
               }
             } catch (error) {
-              // A GitHub API or diff error must never suppress validation.
+              // Fail open on API/diff errors so classification can never silently suppress CI.
               core.warning(
                 `Could not classify changed files (${error.message}); running every check.`
               );
