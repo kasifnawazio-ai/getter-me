@@ -28,7 +28,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Resolve runtime dependencies and write Gradle lockfile
         run: ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --write-locks --console=plain
