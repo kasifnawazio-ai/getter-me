@@ -88,9 +88,6 @@ android {
         versionCode = 17
         versionName = "1.1.0-me.3"
 
-        ndk {
-            abiFilters += releaseAbis
-        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updateManifestUrl\"")
