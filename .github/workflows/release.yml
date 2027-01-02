@@ -4,6 +4,8 @@ on:
   # Release only on an explicit version tag or a deliberately-created
   # release/<version> branch. Ordinary feature merges never publish.
   push:
+    branches:
+      - "release/*"
     tags:
       - "v*-me.*"
   create:
