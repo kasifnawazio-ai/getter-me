@@ -1,16 +1,10 @@
-name: Gradle Configuration Cache experiment
+name: Gradle Configuration Cache experiment (manual)
 
+# This remains available for deliberate experiments, but is not a PR check.
+# The current Android Gradle Plugin reports a serialization error for its
+# internal Aapt2Input task state, which is unrelated to app source correctness.
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [redesign/settings-navigation]
-    paths:
-      - "app/build.gradle.kts"
-      - "app/src/**"
-      - "settings.gradle.kts"
-      - "gradle/**"
-      - "gradle.properties"
-      - ".github/workflows/gradle-configuration-cache-experiment.yml"
 
 permissions:
   contents: read
@@ -24,7 +18,6 @@ jobs:
     name: Test configuration cache on non-signing debug tasks
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # Experimental only: do not enable global Configuration Cache or apply it to signed release tasks.
     continue-on-error: true
     steps:
       - name: Check out source
@@ -41,9 +34,6 @@ jobs:
         with:
           cache-provider: basic
 
-      # The Android toolchain creates this cache directory on first use.
-      # Pre-create it before Gradle fingerprints configuration inputs so the
-      # second invocation can reuse the Configuration Cache entry.
       - name: Prepare Android user cache directory
         shell: bash
         run: |
