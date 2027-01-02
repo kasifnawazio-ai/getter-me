@@ -1,7 +1,5 @@
 package com.getter.core
 
-import com.getter.ui.theme.ActiveTheme
-import com.getter.ui.theme.AppThemeStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,14 +27,14 @@ class AppIconTest {
     }
 
     @Test
-    fun customColoursUseTheIconOfTheClosestHue() {
-        fun custom(hex: String, isDark: Boolean) = AppIcon.lookFor(ActiveTheme(AppThemeStyle.CUSTOM, isDark), hex).name
-        assertEquals("EMERALD_FOREST", custom("#12B57F", true))
-        assertEquals("MINT_BREEZE", custom("#12B57F", false))
-        assertEquals("CRIMSON_EMBER", custom("#F0405A", true))
-        assertEquals("ORANGE", custom("#FF7A1A", true))
-        assertEquals("OBSIDIAN_OLED", custom("not a colour", true))
-        assertEquals("ROYAL_GOLD", AppIcon.lookFor(ActiveTheme(AppThemeStyle.ROYAL_GOLD, true), "#F0405A").name)
+    fun wallpaperAccentsChooseTheClosestPrebuiltLauncherIcon() {
+        fun wallpaper(hex: String, isDark: Boolean) =
+            IconLook.closest(hex.removePrefix("#").toInt(16), isDark).name
+        assertEquals("EMERALD_FOREST", wallpaper("#12B57F", true))
+        assertEquals("MINT_BREEZE", wallpaper("#12B57F", false))
+        assertEquals("CRIMSON_EMBER", wallpaper("#F0405A", true))
+        assertEquals("ORANGE", wallpaper("#FF7A1A", true))
+        assertEquals("ROYAL_GOLD", IconLook.of(com.getter.ui.theme.AppThemeStyle.ROYAL_GOLD).name)
     }
 
     @Test

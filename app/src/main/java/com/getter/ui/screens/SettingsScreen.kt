@@ -91,7 +91,6 @@ import com.getter.BuildConfig
 import com.getter.core.AppUpdateState
 import com.getter.core.DeleteActionPreference
 import com.getter.core.DnsProvider
-import com.getter.core.I18n
 import com.getter.core.ProxyType
 import com.getter.core.SystemFileIntegration
 import com.getter.core.UserPreferencesManager
@@ -106,22 +105,16 @@ import com.getter.ui.components.BackgroundReliabilitySettingsCard
 import com.getter.ui.components.BandwidthPrioritySettingsCard
 import com.getter.ui.components.DataSaverSettingsCard
 import com.getter.ui.components.FileSafetySettingsCard
-import com.getter.ui.components.LanguagePickerDialog
-import com.getter.ui.components.LanguageSettingsRow
 import com.getter.ui.components.PowerNetworkSettingsContent
 import com.getter.ui.components.CategoryFoldersRow
 import com.getter.ui.components.SaveLocationSelectorRow
 import com.getter.ui.components.SettingsTopSupportCard
-import com.getter.ui.theme.AppFontFamily
 import com.getter.ui.theme.TransferCardSize
-import com.getter.ui.theme.fontFamilyForChoice
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun SettingsScreen(
-    fontChoice: AppFontFamily,
-    onFontChoiceChange: (AppFontFamily) -> Unit,
     transferCardSize: TransferCardSize = TransferCardSize.MEDIUM,
     onTransferCardSizeChange: (TransferCardSize) -> Unit = {},
     showFilePreviews: Boolean,
@@ -217,19 +210,6 @@ internal fun SettingsScreen(
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val browserAllowOncePrompt by UserPreferencesManager.browserAllowOncePrompt.collectAsStateWithLifecycle()
-    var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
-
-    if (showLanguageDialog) {
-        LanguagePickerDialog(
-            onPick = { language ->
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                I18n.setLanguage(context, language)
-                DownloadForegroundService.ensureNotificationChannels(context)
-                showLanguageDialog = false
-            },
-            onDismiss = { showLanguageDialog = false }
-        )
-    }
     var selectedSectionKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun openSettingsSection(key: String) {
@@ -524,18 +504,11 @@ internal fun SettingsScreen(
                 }
             }
 
-            item(key = "sec_language") {
-                if (selectedSectionKey == null) {
-                LanguageSettingsRow(onClick = { showLanguageDialog = true })
-            
-                }
-            }
-
             item(key = "sec_appearance") {
                 if (selectedSectionKey == null || selectedSectionKey == "appearance") {
                 SettingsAccordionCard(
                     title = tr("Appearance"),
-                    subtitle = "${themeSummary()} · ${fontChoice.displayName}",
+                    subtitle = themeSummary(),
                     icon = Icons.Default.Palette,
                     expanded = selectedSectionKey == "appearance",
                     onToggle = { openSettingsSection("appearance") },
@@ -549,51 +522,6 @@ internal fun SettingsScreen(
                     )
 
                     AppIconPicker()
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-
-                    Text(
-                        text = tr("Font Style"),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                    ) {
-                        AppFontFamily.entries.forEach { font ->
-                            run {
-                                val previewFamily = fontFamilyForChoice(font)
-                                val isBoldOption = font == AppFontFamily.POPPINS_BOLD ||
-                                    font == AppFontFamily.BARLOW_HEAVY ||
-                                    font == AppFontFamily.CHAKRA_PETCH ||
-                                    font == AppFontFamily.ORBITRON
-                                FilterChip(
-                                    selected = fontChoice == font,
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onFontChoiceChange(font)
-                                    },
-                                    label = {
-                                        Text(
-                                            text = font.displayName,
-                                            fontFamily = previewFamily,
-                                            fontWeight = if (isBoldOption) FontWeight.Bold else FontWeight.Medium,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                    }
 
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = 12.dp),

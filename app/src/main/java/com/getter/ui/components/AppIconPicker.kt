@@ -44,11 +44,9 @@ import com.getter.ui.theme.WallpaperColors
 @Composable
 fun AppIconPicker() {
     val matchesTheme by UserPreferencesManager.appIconMatchesTheme.collectAsStateWithLifecycle()
-    val theme by UserPreferencesManager.themeChoice.collectAsStateWithLifecycle()
-    val customHex by UserPreferencesManager.customThemePrimaryHex.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val wallpaper by remember { WallpaperColors.main(context) }.collectAsStateWithLifecycle()
-    val look = remember(theme, customHex, wallpaper) { AppIcon.lookFor(context, theme, customHex) }
+    val look = remember(wallpaper) { AppIcon.lookFor(context) }
 
     Text(
         text = tr("App Icon"),

@@ -1,6 +1,5 @@
 package com.getter.core.backup
 
-import com.getter.core.I18n
 import com.getter.core.UserPreferencesManager as Prefs
 
 internal enum class SettingType { SWITCH, NUMBER, TEXT, TEXTS }
@@ -16,8 +15,7 @@ internal object BackupSettings {
         fun add(type: SettingType, vararg keys: String) = keys.forEach { put(it, type) }
         add(
             SettingType.SWITCH,
-            Prefs.KEY_CLIPBOARD_GRABBER_ENABLED, Prefs.KEY_APP_ICON_MATCHES_THEME, Prefs.KEY_CUSTOM_THEME_IS_DARK,
-            Prefs.KEY_THEME_FOLLOWS_PHONE,
+            Prefs.KEY_CLIPBOARD_GRABBER_ENABLED, Prefs.KEY_APP_ICON_MATCHES_THEME,
             Prefs.KEY_WIFI_ONLY, Prefs.KEY_SHOW_FILE_PREVIEWS, Prefs.KEY_NERD_MODE, Prefs.KEY_THROTTLE_ONLY_METERED,
             Prefs.KEY_SCHEDULER_ENABLED, Prefs.KEY_BROWSER_SHIELD_ENABLED, Prefs.KEY_BROWSER_BLOCK_SCRIPT_POPUPS,
             Prefs.KEY_BROWSER_ALLOW_ONCE_PROMPT, Prefs.KEY_BROWSER_FORCE_DARK, Prefs.KEY_BROWSER_SEARCH_SUGGESTIONS,
@@ -35,9 +33,7 @@ internal object BackupSettings {
         )
         add(
             SettingType.TEXT,
-            I18n.KEY_APP_LANGUAGE, Prefs.KEY_DELETE_ACTION, Prefs.KEY_THEME_STYLE, Prefs.KEY_THEME_LIGHT,
-            Prefs.KEY_THEME_DARK, Prefs.KEY_FONT_FAMILY,
-            Prefs.KEY_TRANSFER_CARD_SIZE, Prefs.KEY_CUSTOM_THEME_PRIMARY_HEX, Prefs.KEY_DOWNLOAD_DIR,
+            Prefs.KEY_DELETE_ACTION, Prefs.KEY_THEME_MODE, Prefs.KEY_TRANSFER_CARD_SIZE, Prefs.KEY_DOWNLOAD_DIR,
             Prefs.KEY_DOWNLOAD_DIR_TREE_URI, Prefs.KEY_CATEGORY_FOLDERS, Prefs.KEY_DNS_PROVIDER, Prefs.KEY_PROXY_TYPE, Prefs.KEY_PROXY_HOST,
             Prefs.KEY_PROXY_USERNAME, Prefs.KEY_PROXY_PASSWORD, Prefs.KEY_REAL_DEBRID_KEY, Prefs.KEY_ALL_DEBRID_KEY, Prefs.KEY_ADBLOCK_LISTS,
             Prefs.KEY_BROWSER_POPUP_BLOCK_MODE, Prefs.KEY_BROWSER_SEARCH_ENGINE

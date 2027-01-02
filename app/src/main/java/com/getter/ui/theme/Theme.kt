@@ -24,176 +24,63 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.MutableStateFlow
 import com.getter.R
 
-private val MontserratFontFamily = FontFamily(
-    Font(R.font.montserrat_regular, FontWeight.Normal),
-    Font(R.font.montserrat_semibold, FontWeight.Medium),
-    Font(R.font.montserrat_semibold, FontWeight.SemiBold),
-    Font(R.font.montserrat_bold, FontWeight.Bold),
-    Font(R.font.montserrat_bold, FontWeight.ExtraBold)
-)
-
-private val PoppinsBoldFontFamily = FontFamily(
-    Font(R.font.poppins_medium, FontWeight.Normal),
-    Font(R.font.poppins_medium, FontWeight.Medium),
-    Font(R.font.poppins_bold, FontWeight.SemiBold),
-    Font(R.font.poppins_extrabold, FontWeight.Bold),
-    Font(R.font.poppins_extrabold, FontWeight.ExtraBold)
-)
-
-private val BarlowHeavyFontFamily = FontFamily(
-    Font(R.font.barlow_semibold, FontWeight.Normal),
-    Font(R.font.barlow_semibold, FontWeight.Medium),
-    Font(R.font.barlow_bold, FontWeight.SemiBold),
-    Font(R.font.barlow_extrabold, FontWeight.Bold),
-    Font(R.font.barlow_extrabold, FontWeight.ExtraBold)
-)
-
-private val ChakraPetchFontFamily = FontFamily(
-    Font(R.font.chakra_petch_medium, FontWeight.Normal),
-    Font(R.font.chakra_petch_medium, FontWeight.Medium),
-    Font(R.font.chakra_petch_semibold, FontWeight.SemiBold),
-    Font(R.font.chakra_petch_bold, FontWeight.Bold),
-    Font(R.font.chakra_petch_bold, FontWeight.ExtraBold)
-)
-
+/**
+ * Google Sans Flex variable font supplies the ROND, opsz, wdth and wght axes.
+ * Headings use a rounder instance; body copy stays less rounded for comfortable reading.
+ * The font is fetched at build time from a pinned upstream Git blob and checksum-verified.
+ */
 @OptIn(ExperimentalTextApi::class)
-private val SpaceGroteskFontFamily = FontFamily(
-    Font(R.font.space_grotesk, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(450))),
-    Font(R.font.space_grotesk, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
-    Font(R.font.space_grotesk, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
-    Font(R.font.space_grotesk, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
-    Font(R.font.space_grotesk, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(700)))
-)
-
-@OptIn(ExperimentalTextApi::class)
-private val JetBrainsMonoFontFamily = FontFamily(
-    Font(R.font.jetbrains_mono, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(450))),
-    Font(R.font.jetbrains_mono, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
-    Font(R.font.jetbrains_mono, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
-    Font(R.font.jetbrains_mono, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
-    Font(R.font.jetbrains_mono, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800)))
-)
-
-@OptIn(ExperimentalTextApi::class)
-private val OrbitronFontFamily = FontFamily(
-    Font(R.font.orbitron, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
-    Font(R.font.orbitron, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
-    Font(R.font.orbitron, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
-    Font(R.font.orbitron, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(800))),
-    Font(R.font.orbitron, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(900)))
-)
-
-fun fontFamilyForChoice(fontChoice: AppFontFamily): FontFamily {
-    return when (fontChoice) {
-        AppFontFamily.MODERN_SANS -> FontFamily.SansSerif
-        AppFontFamily.ROUNDED_CLEAN -> FontFamily.Default
-        AppFontFamily.MONTSERRAT -> MontserratFontFamily
-        AppFontFamily.POPPINS_BOLD -> PoppinsBoldFontFamily
-        AppFontFamily.BARLOW_HEAVY -> BarlowHeavyFontFamily
-        AppFontFamily.EDITORIAL_SERIF -> FontFamily.Serif
-        AppFontFamily.TECHNICAL_MONO -> FontFamily.Monospace
-        AppFontFamily.CHAKRA_PETCH -> ChakraPetchFontFamily
-        AppFontFamily.SPACE_GROTESK -> SpaceGroteskFontFamily
-        AppFontFamily.JETBRAINS_MONO -> JetBrainsMonoFontFamily
-        AppFontFamily.ORBITRON -> OrbitronFontFamily
-    }
-}
-
-fun buildTypography(fontChoice: AppFontFamily): Typography {
-    val primaryFamily = fontFamilyForChoice(fontChoice)
-    val numericFamily = if (fontChoice == AppFontFamily.EDITORIAL_SERIF) {
-        FontFamily.SansSerif
-    } else {
-        primaryFamily
-    }
-    val isBoldPreset = fontChoice == AppFontFamily.POPPINS_BOLD ||
-        fontChoice == AppFontFamily.BARLOW_HEAVY ||
-        fontChoice == AppFontFamily.CHAKRA_PETCH ||
-        fontChoice == AppFontFamily.ORBITRON
-    // Never below zero: joined letters, as in Hindi, then need more room than was measured, and short words end in "…".
-    val titleTracking = if (fontChoice == AppFontFamily.ORBITRON) 0.4.sp else 0.sp
-    // Styles not set below keep Material's sizes but must still use the chosen font: pop-up titles
-    // use headlineSmall, for example.
-    val base = Typography()
-    val headingWeight = if (isBoldPreset) FontWeight.Bold else FontWeight.SemiBold
-    fun heading(style: TextStyle) = style.copy(fontFamily = primaryFamily, fontWeight = headingWeight, letterSpacing = 0.sp)
-
-    return Typography(
-        displayLarge = heading(base.displayLarge),
-        displayMedium = heading(base.displayMedium),
-        displaySmall = heading(base.displaySmall),
-        headlineLarge = heading(base.headlineLarge),
-        headlineSmall = heading(base.headlineSmall),
-        headlineMedium = TextStyle(
-            fontFamily = primaryFamily,
-            fontWeight = if (isBoldPreset) FontWeight.ExtraBold else FontWeight.Bold,
-            fontSize = 24.sp,
-            lineHeight = 30.sp,
-            letterSpacing = if (fontChoice == AppFontFamily.ORBITRON) 0.3.sp else 0.sp
-        ),
-        titleLarge = TextStyle(
-            fontFamily = primaryFamily,
-            fontWeight = if (isBoldPreset) FontWeight.Bold else FontWeight.SemiBold,
-            fontSize = 18.sp,
-            lineHeight = 24.sp,
-            letterSpacing = titleTracking
-        ),
-        titleMedium = TextStyle(
-            fontFamily = primaryFamily,
-            fontWeight = if (isBoldPreset) FontWeight.Bold else FontWeight.SemiBold,
-            fontSize = 15.sp,
-            lineHeight = 21.sp,
-            letterSpacing = 0.sp
-        ),
-        titleSmall = TextStyle(
-            fontFamily = primaryFamily,
-            fontWeight = if (isBoldPreset) FontWeight.Bold else FontWeight.SemiBold,
-            fontSize = 14.sp,
-            lineHeight = 19.sp
-        ),
-        bodyLarge = TextStyle(
-            fontFamily = primaryFamily,
-            fontWeight = if (isBoldPreset) FontWeight.Medium else FontWeight.Normal,
-            fontSize = 15.sp,
-            lineHeight = 22.sp
-        ),
-        bodyMedium = TextStyle(
-            fontFamily = primaryFamily,
-            fontWeight = if (isBoldPreset) FontWeight.Medium else FontWeight.Normal,
-            fontSize = 13.sp,
-            lineHeight = 18.sp
-        ),
-        bodySmall = TextStyle(
-            fontFamily = primaryFamily,
-            fontWeight = FontWeight.Normal,
-            fontSize = 12.sp,
-            lineHeight = 16.sp
-        ),
-        labelLarge = TextStyle(
-            fontFamily = primaryFamily,
-            fontWeight = if (isBoldPreset) FontWeight.Bold else FontWeight.SemiBold,
-            fontSize = 13.sp,
-            lineHeight = 18.sp
-        ),
-        labelMedium = TextStyle(
-            fontFamily = numericFamily,
-            fontWeight = if (isBoldPreset) FontWeight.SemiBold else FontWeight.Medium,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            letterSpacing = 0.1.sp
-        ),
-        labelSmall = TextStyle(
-            fontFamily = numericFamily,
-            fontWeight = if (isBoldPreset) FontWeight.SemiBold else FontWeight.Medium,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            letterSpacing = 0.1.sp
-        )
+private fun flexFont(
+    weight: FontWeight,
+    roundness: Float,
+    opticalSize: Float
+) = Font(
+    R.font.google_sans_flex,
+    weight,
+    variationSettings = FontVariation.Settings(
+        FontVariation.weight(weight.weight),
+        FontVariation.Setting("ROND", roundness),
+        FontVariation.Setting("opsz", opticalSize),
+        FontVariation.Setting("wdth", 100f)
     )
-}
+)
+
+@OptIn(ExperimentalTextApi::class)
+private val BodyFontFamily = FontFamily(
+    flexFont(FontWeight.Normal, 24f, 14f),
+    flexFont(FontWeight.Medium, 24f, 14f),
+    flexFont(FontWeight.SemiBold, 24f, 14f),
+    flexFont(FontWeight.Bold, 24f, 14f)
+)
+
+@OptIn(ExperimentalTextApi::class)
+private val ExpressiveFontFamily = FontFamily(
+    flexFont(FontWeight.Medium, 68f, 28f),
+    flexFont(FontWeight.SemiBold, 72f, 32f),
+    flexFont(FontWeight.Bold, 76f, 36f),
+    flexFont(FontWeight.ExtraBold, 80f, 48f)
+)
+
+/** A single Material 3 type scale with expressive display typography and readable body text. */
+fun buildTypography(): Typography = Typography(
+    displayLarge = TextStyle(fontFamily = ExpressiveFontFamily, fontWeight = FontWeight.Bold, fontSize = 57.sp, lineHeight = 64.sp),
+    displayMedium = TextStyle(fontFamily = ExpressiveFontFamily, fontWeight = FontWeight.Bold, fontSize = 45.sp, lineHeight = 52.sp),
+    displaySmall = TextStyle(fontFamily = ExpressiveFontFamily, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 44.sp),
+    headlineLarge = TextStyle(fontFamily = ExpressiveFontFamily, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 40.sp),
+    headlineMedium = TextStyle(fontFamily = ExpressiveFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 36.sp),
+    headlineSmall = TextStyle(fontFamily = ExpressiveFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp),
+    titleLarge = TextStyle(fontFamily = ExpressiveFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
+    titleMedium = TextStyle(fontFamily = ExpressiveFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp),
+    titleSmall = TextStyle(fontFamily = ExpressiveFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
+    bodyLarge = TextStyle(fontFamily = BodyFontFamily, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontFamily = BodyFontFamily, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontFamily = BodyFontFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(fontFamily = BodyFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontFamily = BodyFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+    labelSmall = TextStyle(fontFamily = BodyFontFamily, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp)
+)
 
 @Composable
 private fun animColor(target: Color, label: String): Color {
@@ -240,20 +127,15 @@ private fun animatedColorScheme(target: ColorScheme): ColorScheme {
 @Composable
 fun GetterTheme(
     theme: ActiveTheme,
-    fontChoice: AppFontFamily = AppFontFamily.DEFAULT,
-    customPrimary: Color = Color(0xFFAB47BC),
     content: @Composable () -> Unit
 ) {
     val isDark = theme.isDark
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val usesWallpaper = theme.style.isMaterialYou
-    val wallpaper by remember(usesWallpaper) {
-        if (usesWallpaper) WallpaperColors.main(context) else MutableStateFlow(null)
-    }.collectAsStateWithLifecycle()
-    val targetScheme = remember(theme, customPrimary, configuration, wallpaper) {
-        (if (theme.style.isMaterialYou) WallpaperColors.scheme(context, isDark) else null)
-            ?: colorSchemeForStyle(theme.style, customPrimary, isDark)
+    val wallpaper by remember { WallpaperColors.main(context) }.collectAsStateWithLifecycle()
+    val targetScheme = remember(isDark, configuration, wallpaper) {
+        WallpaperColors.scheme(context, isDark)
+            ?: WallpaperColors.schemeFrom(0xFF5F7869.toInt(), isDark)
     }
     val smoothColorScheme = animatedColorScheme(targetScheme)
 
@@ -275,7 +157,7 @@ fun GetterTheme(
 
     MaterialTheme(
         colorScheme = smoothColorScheme,
-        typography = buildTypography(fontChoice),
+        typography = buildTypography(),
         content = content
     )
 }

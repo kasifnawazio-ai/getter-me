@@ -58,7 +58,7 @@ No ads. No tracking. No paywalls.
 **Debrid support**
 - Works with your own Real-Debrid or AllDebrid account
 - Links from Rapidgator, 1Fichier, Mega, Turbobit, Nitroflare and 15 other file hosts download through it automatically
-- Add your key in **Settings > Network, Schedule & Advanced**
+- Add your key in **Settings > Network & Data**
 
 **Browser and video downloader**
 - Blocks ads, popups and invisible click traps, with filter lists such as HaGeZi, OISD and AdGuard
@@ -73,12 +73,11 @@ No ads. No tracking. No paywalls.
 - Wi-Fi-only mode and daily mobile data caps
 - Website logins, encrypted on your phone
 
-**Customisable**
-- Material 3 design with 13 dark, light and AMOLED themes, your own colour, or Material You colours from your wallpaper
-- Light and dark theme that change together with your phone
-- Backup and restore of settings, bookmarks and lists
-- Choice of fonts, phone and tablet layouts, 10 languages
-- Nerd Mode for live connection stats, latency, CDN and raw HTTP headers
+**Appearance & personal configuration**
+- Material 3 Expressive interface with Google Sans Flex variable typography
+- System, Light and Dark modes with wallpaper-derived Material You colours and a consistent fallback palette
+- English (India) interface, while media audio and subtitle language choices remain independent
+- Backup and restore of settings, bookmarks and download lists
 
 ---
 
@@ -95,7 +94,7 @@ This is a **personal-use, device-specific build** for the **Infinix Note 12 X670
 > [!NOTE]
 > The release signing key remains the same, so this build can update the earlier Getter ME installation without changing its package ID (`com.getter.me`). Play Protect may still show its standard warning for apps installed outside Google Play.
 
-**Updating:** Getter checks the fork's release manifest and offers compatible updates in **Settings > About & App Updates**.
+**Updating:** Getter checks the fork's release manifest and offers compatible updates in **Settings > App Updates**.
 
 **Recommended:** [VLC for Android](https://play.google.com/store/apps/details?id=org.videolan.vlc) for streaming videos while they download.
 
@@ -161,7 +160,7 @@ To prepare the single X670 `arm64-v8a` release APK, its update manifest, checksu
 Found a bug, stall or layout glitch? [Open an issue](https://github.com/Boostryx/getter/issues/new/choose) and include:
 
 1. Your phone model and Android version
-2. Your Getter version (shown in **Settings > About & App Updates**)
+2. Your Getter version (shown in **Settings > App Updates**)
 3. Steps to reproduce, plus screenshots if you can
 
 Feature ideas are welcome too. For security problems, see the [security policy](SECURITY.md). To help with the code, read [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -190,7 +189,7 @@ _No names yet. You could be the first!_
 | [FFmpeg](https://ffmpeg.org/) | Merging audio and video, MP3 conversion | LGPL-2.1+ / GPL |
 | Jetpack Compose, Room, WebKit and Kotlin Coroutines | UI, storage, browser and concurrency | Apache-2.0 |
 | [Mister Download Manager](https://github.com/anefzaoui/misterdownloadmanager) | Browser link capture script and file-type list (adapted) | GPL-3.0-or-later |
-| Barlow, Chakra Petch, JetBrains Mono, Montserrat, Orbitron, Poppins and Space Grotesk | App fonts | [OFL-1.1](licenses/fonts) |
+| Google Sans Flex | App typography (variable weight, roundedness, optical size and grade) | [OFL-1.1](app/src/main/assets/licenses/GoogleSansFlex-OFL.txt) |
 
 Copyright notices and details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

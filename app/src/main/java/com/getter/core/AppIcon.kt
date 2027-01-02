@@ -4,11 +4,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
-import com.getter.ui.theme.ActiveTheme
 import com.getter.ui.theme.AppThemeStyle
-import com.getter.ui.theme.ThemeChoice
 import com.getter.ui.theme.WallpaperColors
-import com.getter.ui.theme.isMaterialYou
 
 /**
  * The home screen icon: Getter's own logo, or the logo in the colours of the chosen theme. Android can't
@@ -24,19 +21,11 @@ object AppIcon {
      * The icon that fits the chosen theme. With a light and a dark theme it is always the dark one's: some home
      * screens move an icon when it changes, so it must not change every evening.
      */
-    internal fun lookFor(context: Context, choice: ThemeChoice, customHex: String): IconLook {
-        val theme = choice.active(phoneIsDark = true)
-        return if (theme.style.isMaterialYou) {
-            WallpaperColors.accent(context)?.let { IconLook.closest(it, isDark = true) } ?: IconLook.of(AppThemeStyle.OBSIDIAN_OLED)
-        } else {
-            lookFor(theme, customHex)
-        }
-    }
-
-    internal fun lookFor(theme: ActiveTheme, customHex: String): IconLook {
-        if (theme.style != AppThemeStyle.CUSTOM) return IconLook.of(theme.style)
-        val rgb = customHex.trim().removePrefix("#").takeLast(6).toIntOrNull(16) ?: return IconLook.of(AppThemeStyle.OBSIDIAN_OLED)
-        return IconLook.closest(rgb, theme.isDark)
+    internal fun lookFor(context: Context): IconLook {
+        // Launcher icons use a stable dark variant so they do not change every time system brightness changes.
+        return WallpaperColors.accent(context)
+            ?.let { IconLook.closest(it, isDark = true) }
+            ?: IconLook.of(AppThemeStyle.OBSIDIAN_OLED)
     }
 
     /**
@@ -46,7 +35,7 @@ object AppIcon {
     fun sync(context: Context) {
         val wanted = if (UserPreferencesManager.appIconMatchesTheme.value) {
             entryFor(
-                lookFor(context, UserPreferencesManager.themeChoice.value, UserPreferencesManager.customThemePrimaryHex.value)
+                lookFor(context)
             )
         } else {
             DEFAULT_ENTRY
