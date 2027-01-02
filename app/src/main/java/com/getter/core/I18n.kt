@@ -1,12 +1,24 @@
 package com.getter.core
 
+import android.content.Context
+
 /**
  * English-only text formatting.
  *
  * UI source strings are the shipped English (India) copy. Keeping this small formatter preserves
  * existing tr()/trDynamic() call sites without carrying translation tables or language settings.
  */
+/** The only locale used by the application and its media labels. */
+enum class AppLanguage(val tag: String) {
+    ENGLISH_INDIA("en-IN")
+}
+
 object I18n {
+    val activeLanguage: AppLanguage = AppLanguage.ENGLISH_INDIA
+
+    /** Kept for background/service callers; language selection is no longer user-configurable. */
+    fun init(@Suppress("UNUSED_PARAMETER") context: Context) = Unit
+
     private val placeholder = Regex("\\{(\\d+)\\}")
 
     fun t(text: String, args: Array<out Any?>): String {
