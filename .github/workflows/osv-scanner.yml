@@ -20,44 +20,54 @@ jobs:
       contents: read
       pull-requests: read
 
-  resolve-gradle-dependencies:
+  prepare-release-runtime-lock:
     needs: detect-changes
     if: needs.detect-changes.outputs.run_checks == 'true'
-    name: Resolve release dependencies and create lockfile
+    name: Prepare production runtime dependency lockfile
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - name: Check out source
         uses: actions/checkout@v7
 
-      - name: Set up Java
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
+      - name: Extract only locked release runtime dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/gradle.lockfile
+          awk -F= '
+            /^#/ || NF != 2 { next }
+            {
+              count = split($2, configurations, ",")
+              for (i = 1; i <= count; i++) {
+                if (configurations[i] == "releaseRuntimeClasspath") {
+                  print $1 "=releaseRuntimeClasspath"
+                  found++
+                  break
+                }
+              }
+            }
+            END {
+              if (found == 0) {
+                print "No releaseRuntimeClasspath entries found in app/gradle.lockfile" > "/dev/stderr"
+                exit 1
+              }
+              print "Prepared " found " production runtime dependency entries." > "/dev/stderr"
+            }
+          ' app/gradle.lockfile > "$RUNNER_TEMP/gradle.lockfile"
+          test -s "$RUNNER_TEMP/gradle.lockfile"
 
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-provider: basic
-
-      - name: Resolve runtime dependencies and write Gradle lockfile
-        run: ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --write-locks --console=plain
-
-      - name: Verify generated lockfile
-        run: test -s app/gradle.lockfile
-
-      - name: Upload resolved dependency lockfile
+      - name: Upload production runtime dependency lockfile
         uses: actions/upload-artifact@v4
         with:
           name: osv-gradle-lockfile
-          path: app/gradle.lockfile
+          path: ${{ runner.temp }}/gradle.lockfile
           if-no-files-found: error
           retention-days: 1
 
   osv-scan:
     name: OSV vulnerability scan
-    needs: [detect-changes, resolve-gradle-dependencies]
+    needs: [detect-changes, prepare-release-runtime-lock]
     if: needs.detect-changes.outputs.run_checks == 'true'
     permissions:
       actions: read
