@@ -20,13 +20,11 @@ import com.getter.core.refreshDynamicRateLimits
 import com.getter.core.refreshSchedulerState
 import com.getter.core.tr
 import com.getter.ui.screens.SettingsScreen
-import com.getter.ui.theme.AppFontFamily
 import com.getter.ui.theme.LocalTransferCardSize
 
 /** The Settings tab: reads the saved settings and stores what the user changes. */
 @Composable
 internal fun SettingsTab(
-    fontChoice: AppFontFamily,
     isBatteryUnrestricted: Boolean,
     isDataUnrestricted: Boolean,
     canScheduleExactAlarms: Boolean,
@@ -85,8 +83,6 @@ internal fun SettingsTab(
     val resumeInterruptedTransfers by UserPreferencesManager.resumeInterruptedTransfers.collectAsStateWithLifecycle()
 
     SettingsScreen(
-        fontChoice = fontChoice,
-        onFontChoiceChange = { UserPreferencesManager.setFontFamily(it) },
         transferCardSize = LocalTransferCardSize.current,
         onTransferCardSizeChange = { UserPreferencesManager.setTransferCardSize(it) },
         showFilePreviews = showFilePreviews,
