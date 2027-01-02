@@ -44,6 +44,35 @@ class UpdateManifestApkTest {
     }
 
     @Test
+    fun x670DeviceReleaseOffersOnlyArm64AndHasNoFallbackForOtherAbis() {
+        val x670 = JSONObject(
+            """
+            {
+              "versionCode": 17,
+              "versionName": "1.1.0-me.3",
+              "deviceProfile": "Infinix Note 12 X670",
+              "supportedAbis": ["arm64-v8a"],
+              "apkUrl": "",
+              "apkSha256": "",
+              "apks": {
+                "arm64-v8a": {
+                  "url": "https://example.com/Getter-v1.1.0-me.3-arm64-v8a.apk",
+                  "sha256": "X670-ARM64"
+                }
+              }
+            }
+            """
+        )
+
+        val arm64 = AppUpdateManager.chooseManifestApk(x670, listOf("arm64-v8a", "armeabi-v7a"))
+        assertEquals("X670-ARM64", arm64!!.sha256)
+        assertEquals("arm64-v8a", arm64.abi)
+
+        assertNull(AppUpdateManager.chooseManifestApk(x670, listOf("armeabi-v7a", "armeabi")))
+        assertNull(AppUpdateManager.chooseManifestApk(x670, listOf("x86_64", "x86")))
+    }
+
+    @Test
     fun oldStyleManifestStillWorks() {
         val old = JSONObject("""{"versionCode": 5, "apkUrl": "$base/Getter-v1.0.0.apk", "apkSha256": "OLD"}""")
         val choice = AppUpdateManager.chooseManifestApk(old, listOf("arm64-v8a"))!!
