@@ -118,8 +118,6 @@ internal fun SettingsScreen(
     onTransferCardSizeChange: (TransferCardSize) -> Unit = {},
     showFilePreviews: Boolean,
     onShowFilePreviewsChange: (Boolean) -> Unit,
-    nerdModeEnabled: Boolean,
-    onNerdModeChange: (Boolean) -> Unit,
     maxConnections: Int,
     onMaxConnectionsChange: (Int) -> Unit,
     maxConcurrentDownloads: Int,
@@ -203,17 +201,16 @@ internal fun SettingsScreen(
     appUpdateState: AppUpdateState,
     lastAppUpdateCheckAtMs: Long,
     onCheckAppUpdatesNow: () -> Unit,
-    onOpenAppUpdateDialog: () -> Unit,
-    onOpenSupportDonateDialog: () -> Unit
+    onOpenAppUpdateDialog: () -> Unit
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val browserAllowOncePrompt by UserPreferencesManager.browserAllowOncePrompt.collectAsStateWithLifecycle()
     var selectedSectionKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    fun openSettingsSection(key: String) {
+    fun openSettingsSection(section: SettingsSection) {
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        selectedSectionKey = key
+        selectedSectionKey = section.routeKey
     }
 
     androidx.activity.compose.BackHandler(enabled = selectedSectionKey != null) {
@@ -225,19 +222,7 @@ internal fun SettingsScreen(
         settingsListState.scrollToItem(0)
     }
 
-    val selectedSectionTitle = when (selectedSectionKey) {
-        "appearance" -> tr("Appearance")
-        "downloads" -> tr("Downloads")
-        "data_speed" -> tr("Mobile Data & Bandwidth")
-        "background_safety" -> tr("Reliability & Safety")
-        "storage" -> tr("Storage")
-        "backup" -> tr("Backup & Restore")
-        "media" -> tr("Media Downloads")
-        "browser" -> tr("Browser")
-        "advanced" -> tr("Network & Scheduling")
-        "about_updates" -> tr("App Updates")
-        else -> tr("Settings")
-    }
+    val selectedSectionTitle = tr(SettingsSection.fromRouteKey(selectedSectionKey)?.title ?: "Settings")
 
     val defaultFolderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
@@ -256,64 +241,25 @@ internal fun SettingsScreen(
     val isCustomDefaultFolder = downloadDirectoryTreeUri != null ||
         downloadDirectory != UserPreferencesManager.defaultDownloadDirPath()
 
-    // Keep the displayed speed limit in sync with the saved value.
-    val speedLimitLabel = run {
-        when {
-            globalSpeedLimitKbps <= 0 -> tr("Unlimited")
-            globalSpeedLimitKbps >= 1024 -> String.format(java.util.Locale.US, "%.1f MB/s", globalSpeedLimitKbps / 1024.0)
-            else -> "$globalSpeedLimitKbps KB/s"
-        }
-    }
-
-    val dataSpeedSummary = remember(
-        wifiOnlyDownloads,
-        pauseOnMeteredData,
-        dailyCellularCapMb,
-        bandwidthPriorityMode,
-        freeNightDataEnabled
-    ) {
-        buildList {
-            if (wifiOnlyDownloads) add(tr("Wi-Fi only"))
-            else if (pauseOnMeteredData) add(tr("Pause on metered"))
-            if (dailyCellularCapMb > 0) add(tr("{0} MB/day cap", dailyCellularCapMb))
-            if (freeNightDataEnabled) add(tr("Free night window"))
-            if (bandwidthPriorityMode) add(tr("Turbo on"))
-        }.ifEmpty { listOf(tr("No data limits")) }.joinToString(" · ")
-    }
-
     val oemNeedsAttention = oemGuide != null && when (oemAutostartAllowed) {
         true -> false
         false -> true
         null -> !oemAcknowledged
     }
-    val backgroundSafetySummary = remember(
+    val backgroundReliabilitySummary = remember(
         isBatteryUnrestricted,
         autoResumeOnReconnect,
-        nativeSafetyScanEnabled,
+        resumeInterruptedTransfers,
+        batterySaverEnabled,
         oemNeedsAttention
     ) {
         buildList {
-            add(if (nativeSafetyScanEnabled) tr("Safety scan on") else tr("Safety scan off"))
             if (autoResumeOnReconnect) add(tr("Auto-resume on"))
+            if (resumeInterruptedTransfers) add(tr("Resume after restart"))
+            if (batterySaverEnabled) add(tr("Battery saver on"))
             if (!isBatteryUnrestricted) add(tr("Battery restricted"))
             if (oemNeedsAttention) add(tr("Check {0}", tr(oemGuide.title)))
-        }.joinToString(" · ")
-    }
-
-    val advancedSummary = remember(
-        globalSpeedLimitKbps,
-        schedulerEnabled,
-        dnsProvider,
-        proxyType,
-        nerdModeEnabled
-    ) {
-        buildList {
-            if (globalSpeedLimitKbps > 0) add(tr("Limit {0}", speedLimitLabel))
-            if (schedulerEnabled) add(tr("Schedule on"))
-            if (dnsProvider != DnsProvider.SYSTEM) add(tr("DNS: {0}", dnsProvider.displayName))
-            if (proxyType != ProxyType.DIRECT) add(tr("Proxy: {0}", proxyType.displayName))
-            if (nerdModeEnabled) add(tr("Nerd Mode"))
-        }.ifEmpty { listOf(tr("Speed cap, schedule, DNS & proxy")) }.joinToString(" · ")
+        }.ifEmpty { listOf(tr("Background operation ready")) }.joinToString(" · ")
     }
 
     Box(
@@ -357,13 +303,13 @@ internal fun SettingsScreen(
             }
 
             item(key = "sec_downloads") {
-                if (selectedSectionKey == null || selectedSectionKey == "downloads") {
+                if (selectedSectionKey == null || selectedSectionKey == SettingsSection.DOWNLOADS.routeKey) {
                 SettingsAccordionCard(
-                    title = tr("Downloads"),
+                    title = tr(SettingsSection.DOWNLOADS.title),
                     subtitle = tr("{0} connections · {1} at once", maxConnections, maxConcurrentDownloads),
                     icon = Icons.Default.Download,
-                    expanded = selectedSectionKey == "downloads",
-                    onToggle = { openSettingsSection("downloads") },
+                    expanded = selectedSectionKey == SettingsSection.DOWNLOADS.routeKey,
+                    onToggle = { openSettingsSection(SettingsSection.DOWNLOADS) },
                     showHeader = selectedSectionKey == null
                 ) {
                     Row(
@@ -481,19 +427,30 @@ internal fun SettingsScreen(
                             Text(tr("Reset"), maxLines = 1, softWrap = false)
                         }
                     }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    FileSafetySettingsCard(
+                        enabled = nativeSafetyScanEnabled,
+                        cachedReportsCount = cachedSafetyReportsCount,
+                        onToggleEnabled = onNativeSafetyScanChange,
+                        onClearHistory = onClearSafetyReports
+                    )
                 }
             
                 }
             }
 
             item(key = "sec_media") {
-                if (selectedSectionKey == null || selectedSectionKey == "media") {
+                if (selectedSectionKey == null || selectedSectionKey == SettingsSection.MEDIA_DOWNLOADS.routeKey) {
                 SettingsAccordionCard(
-                    title = tr("Media Downloads"),
+                    title = tr(SettingsSection.MEDIA_DOWNLOADS.title),
                     subtitle = com.getter.ui.components.mediaSettingsSummary(),
                     icon = Icons.Default.VideoLibrary,
-                    expanded = selectedSectionKey == "media",
-                    onToggle = { openSettingsSection("media") },
+                    expanded = selectedSectionKey == SettingsSection.MEDIA_DOWNLOADS.routeKey,
+                    onToggle = { openSettingsSection(SettingsSection.MEDIA_DOWNLOADS) },
                     showHeader = selectedSectionKey == null
                 ) {
                     com.getter.ui.components.MediaSettingsPanel()
@@ -503,13 +460,13 @@ internal fun SettingsScreen(
             }
 
             item(key = "sec_browser") {
-                if (selectedSectionKey == null || selectedSectionKey == "browser") {
+                if (selectedSectionKey == null || selectedSectionKey == SettingsSection.BROWSER.routeKey) {
                     SettingsAccordionCard(
-                        title = "Browser",
+                        title = tr(SettingsSection.BROWSER.title),
                         subtitle = "Popup prompts and website logins",
                         icon = Icons.Default.Key,
-                        expanded = selectedSectionKey == "browser",
-                        onToggle = { openSettingsSection("browser") },
+                        expanded = selectedSectionKey == SettingsSection.BROWSER.routeKey,
+                        onToggle = { openSettingsSection(SettingsSection.BROWSER) },
                         showHeader = selectedSectionKey == null
                     ) {
                     SettingsQuickSwitchRow(
@@ -527,113 +484,79 @@ internal fun SettingsScreen(
                 }
             }
 
-            item(key = "sec_data_speed") {
-                if (selectedSectionKey == null || selectedSectionKey == "data_speed") {
-                SettingsAccordionCard(
-                    title = tr("Mobile Data & Bandwidth"),
-                    subtitle = dataSpeedSummary,
-                    icon = Icons.Default.Speed,
-                    expanded = selectedSectionKey == "data_speed",
-                    onToggle = { openSettingsSection("data_speed") },
-                    showHeader = selectedSectionKey == null
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DataSaverSettingsCard(
-                            wifiOnlyDownloads = wifiOnlyDownloads,
-                            pauseOnMeteredData = pauseOnMeteredData,
-                            dailyCellularCapMb = dailyCellularCapMb,
-                            dailyCellularUsedBytes = dailyCellularUsedBytes,
-                            perTaskCellularCapMb = perTaskCellularCapMb,
-                            freeNightDataEnabled = freeNightDataEnabled,
-                            freeNightStartMinute = freeNightStartMinute,
-                            freeNightEndMinute = freeNightEndMinute,
-                            onWifiOnlyChange = onWifiOnlyChange,
-                            onPauseOnMeteredChange = onPauseOnMeteredChange,
-                            onDailyCapChange = onDailyCapChange,
-                            onResetDailyUsage = onResetDailyUsage,
-                            onPerTaskCapChange = onPerTaskCapChange,
-                            onFreeNightToggle = onFreeNightToggle,
-                            onOpenFreeNightDialog = onOpenFreeNightDialog,
-                            onTurnOffAllLimits = onTurnOffAllDataLimits
-                        )
-                        BandwidthPrioritySettingsCard(
-                            enabled = bandwidthPriorityMode,
-                            isDataUnrestricted = isDataUnrestricted,
-                            isBatteryUnrestricted = isBatteryUnrestricted,
-                            onToggle = onBandwidthPriorityToggle,
-                            onRequestUnrestrictedData = onRequestUnrestrictedData,
-                            onRequestBatteryExemption = onRequestBatteryExemption
-                        )
-                    }
-                }
-            
-                }
-            }
-
-            item(key = "sec_advanced") {
-                if (selectedSectionKey == null || selectedSectionKey == "advanced") {
-                SettingsAccordionCard(
-                    title = tr("Network & Scheduling"),
-                    subtitle = advancedSummary,
-                    icon = Icons.Default.Tune,
-                    expanded = selectedSectionKey == "advanced",
-                    onToggle = { openSettingsSection("advanced") },
-                    showHeader = selectedSectionKey == null
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Card(
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Box(modifier = Modifier.padding(14.dp)) {
-                                SettingsQuickSwitchRow(
-                                    title = tr("Advanced Stats (Nerd Mode)"),
-                                    subtitle = tr("Live chunk & piece maps, active connections, server speed & CDN info"),
-                                    checked = nerdModeEnabled,
-                                    onCheckedChange = onNerdModeChange
-                                )
-                            }
+            item(key = "sec_network_data") {
+                if (selectedSectionKey == null || selectedSectionKey == SettingsSection.NETWORK_DATA.routeKey) {
+                    SettingsAccordionCard(
+                        title = tr(SettingsSection.NETWORK_DATA.title),
+                        subtitle = tr("Mobile data, speed limits, schedules and connection settings"),
+                        icon = Icons.Default.Speed,
+                        expanded = selectedSectionKey == SettingsSection.NETWORK_DATA.routeKey,
+                        onToggle = { openSettingsSection(SettingsSection.NETWORK_DATA) },
+                        showHeader = selectedSectionKey == null
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            DataSaverSettingsCard(
+                                wifiOnlyDownloads = wifiOnlyDownloads,
+                                pauseOnMeteredData = pauseOnMeteredData,
+                                dailyCellularCapMb = dailyCellularCapMb,
+                                dailyCellularUsedBytes = dailyCellularUsedBytes,
+                                perTaskCellularCapMb = perTaskCellularCapMb,
+                                freeNightDataEnabled = freeNightDataEnabled,
+                                freeNightStartMinute = freeNightStartMinute,
+                                freeNightEndMinute = freeNightEndMinute,
+                                onWifiOnlyChange = onWifiOnlyChange,
+                                onPauseOnMeteredChange = onPauseOnMeteredChange,
+                                onDailyCapChange = onDailyCapChange,
+                                onResetDailyUsage = onResetDailyUsage,
+                                onPerTaskCapChange = onPerTaskCapChange,
+                                onFreeNightToggle = onFreeNightToggle,
+                                onOpenFreeNightDialog = onOpenFreeNightDialog,
+                                onTurnOffAllLimits = onTurnOffAllDataLimits
+                            )
+                            BandwidthPrioritySettingsCard(
+                                enabled = bandwidthPriorityMode,
+                                isDataUnrestricted = isDataUnrestricted,
+                                isBatteryUnrestricted = isBatteryUnrestricted,
+                                onToggle = onBandwidthPriorityToggle,
+                                onRequestUnrestrictedData = onRequestUnrestrictedData,
+                                onRequestBatteryExemption = onRequestBatteryExemption
+                            )
+                            PowerNetworkSettingsContent(
+                                globalSpeedLimitKbps = globalSpeedLimitKbps,
+                                throttleOnlyOnMetered = throttleOnlyOnMetered,
+                                onOpenSpeedLimitDialog = onOpenSpeedLimitDialog,
+                                onThrottleMeteredChange = onThrottleMeteredChange,
+                                schedulerEnabled = schedulerEnabled,
+                                schedulerStartMinute = schedulerStartMinute,
+                                schedulerEndMinute = schedulerEndMinute,
+                                onSchedulerToggle = onSchedulerToggle,
+                                onOpenSchedulerDialog = onOpenSchedulerDialog,
+                                dnsProvider = dnsProvider,
+                                onDnsProviderChange = onDnsProviderChange,
+                                proxyType = proxyType,
+                                proxyHost = proxyHost,
+                                proxyPort = proxyPort,
+                                proxyUsername = proxyUsername,
+                                proxyPassword = proxyPassword,
+                                onSaveProxyConfig = onSaveProxyConfig,
+                                realDebridApiKey = realDebridApiKey,
+                                allDebridApiKey = allDebridApiKey,
+                                onSaveRealDebridKey = onSaveRealDebridKey,
+                                onSaveAllDebridKey = onSaveAllDebridKey
+                            )
                         }
-
-                        PowerNetworkSettingsContent(
-                            globalSpeedLimitKbps = globalSpeedLimitKbps,
-                            throttleOnlyOnMetered = throttleOnlyOnMetered,
-                            onOpenSpeedLimitDialog = onOpenSpeedLimitDialog,
-                            onThrottleMeteredChange = onThrottleMeteredChange,
-                            schedulerEnabled = schedulerEnabled,
-                            schedulerStartMinute = schedulerStartMinute,
-                            schedulerEndMinute = schedulerEndMinute,
-                            onSchedulerToggle = onSchedulerToggle,
-                            onOpenSchedulerDialog = onOpenSchedulerDialog,
-                            dnsProvider = dnsProvider,
-                            onDnsProviderChange = onDnsProviderChange,
-                            proxyType = proxyType,
-                            proxyHost = proxyHost,
-                            proxyPort = proxyPort,
-                            proxyUsername = proxyUsername,
-                            proxyPassword = proxyPassword,
-                            onSaveProxyConfig = onSaveProxyConfig,
-                            realDebridApiKey = realDebridApiKey,
-                            allDebridApiKey = allDebridApiKey,
-                            onSaveRealDebridKey = onSaveRealDebridKey,
-                            onSaveAllDebridKey = onSaveAllDebridKey
-                        )
                     }
-                }
-            
                 }
             }
 
             item(key = "sec_background_safety") {
-                if (selectedSectionKey == null || selectedSectionKey == "background_safety") {
+                if (selectedSectionKey == null || selectedSectionKey == SettingsSection.BACKGROUND_RELIABILITY.routeKey) {
                 SettingsAccordionCard(
-                    title = tr("Reliability & Safety"),
-                    subtitle = backgroundSafetySummary,
+                    title = tr(SettingsSection.BACKGROUND_RELIABILITY.title),
+                    subtitle = backgroundReliabilitySummary,
                     icon = Icons.Default.Shield,
-                    expanded = selectedSectionKey == "background_safety",
-                    onToggle = { openSettingsSection("background_safety") },
+                    expanded = selectedSectionKey == SettingsSection.BACKGROUND_RELIABILITY.routeKey,
+                    onToggle = { openSettingsSection(SettingsSection.BACKGROUND_RELIABILITY) },
                     showHeader = selectedSectionKey == null
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -656,12 +579,6 @@ internal fun SettingsScreen(
                             resumeInterruptedTransfers = resumeInterruptedTransfers,
                             onResumeInterruptedChange = onResumeInterruptedChange
                         )
-                        FileSafetySettingsCard(
-                            enabled = nativeSafetyScanEnabled,
-                            cachedReportsCount = cachedSafetyReportsCount,
-                            onToggleEnabled = onNativeSafetyScanChange,
-                            onClearHistory = onClearSafetyReports
-                        )
                     }
                 }
             
@@ -669,13 +586,13 @@ internal fun SettingsScreen(
             }
 
             item(key = "sec_storage") {
-                if (selectedSectionKey == null || selectedSectionKey == "storage") {
+                if (selectedSectionKey == null || selectedSectionKey == SettingsSection.STORAGE.routeKey) {
                 SettingsAccordionCard(
-                    title = tr("Storage"),
+                    title = tr(SettingsSection.STORAGE.title),
                     subtitle = com.getter.ui.components.storageSettingsSummary(),
                     icon = Icons.Default.Storage,
-                    expanded = selectedSectionKey == "storage",
-                    onToggle = { openSettingsSection("storage") },
+                    expanded = selectedSectionKey == SettingsSection.STORAGE.routeKey,
+                    onToggle = { openSettingsSection(SettingsSection.STORAGE) },
                     showHeader = selectedSectionKey == null
                 ) {
                         Text(
@@ -719,13 +636,13 @@ internal fun SettingsScreen(
             }
 
             item(key = "sec_appearance") {
-                if (selectedSectionKey == null || selectedSectionKey == "appearance") {
-                SettingsCategoryPage(
-                    title = tr("Appearance"),
+                if (selectedSectionKey == null || selectedSectionKey == SettingsSection.APPEARANCE.routeKey) {
+                SettingsAccordionCard(
+                    title = tr(SettingsSection.APPEARANCE.title),
                     subtitle = themeSummary(),
                     icon = Icons.Default.Palette,
-                    expanded = selectedSectionKey == "appearance",
-                    onToggle = { openSettingsSection("appearance") },
+                    expanded = selectedSectionKey == SettingsSection.APPEARANCE.routeKey,
+                    onToggle = { openSettingsSection(SettingsSection.APPEARANCE) },
                     showHeader = selectedSectionKey == null
                 ) {
                     ThemePicker()
@@ -796,13 +713,13 @@ internal fun SettingsScreen(
             }
 
             item(key = "sec_backup") {
-                if (selectedSectionKey == null || selectedSectionKey == "backup") {
+                if (selectedSectionKey == null || selectedSectionKey == SettingsSection.BACKUP_RESTORE.routeKey) {
                 SettingsAccordionCard(
-                    title = tr("Backup & Restore"),
+                    title = tr(SettingsSection.BACKUP_RESTORE.title),
                     subtitle = tr("Save your settings and lists, or bring them back"),
                     icon = Icons.Default.SettingsBackupRestore,
-                    expanded = selectedSectionKey == "backup",
-                    onToggle = { openSettingsSection("backup") },
+                    expanded = selectedSectionKey == SettingsSection.BACKUP_RESTORE.routeKey,
+                    onToggle = { openSettingsSection(SettingsSection.BACKUP_RESTORE) },
                     showHeader = selectedSectionKey == null
                 ) {
                     com.getter.ui.components.BackupSettingsPanel()
@@ -812,7 +729,7 @@ internal fun SettingsScreen(
             }
 
             item(key = "sec_about_updates") {
-                if (selectedSectionKey == null || selectedSectionKey == "about_updates") {
+                if (selectedSectionKey == null || selectedSectionKey == SettingsSection.APP_UPDATES.routeKey) {
                 val aboutSubtitle = when (appUpdateState) {
                     is AppUpdateState.Available -> tr("Update ready: v{0}", appUpdateState.release.versionName)
                     is AppUpdateState.ReadyToInstall -> tr("Ready to install: v{0}", appUpdateState.release.versionName)
@@ -821,11 +738,11 @@ internal fun SettingsScreen(
                     else -> tr("Version {0}", BuildConfig.VERSION_NAME)
                 }
                 SettingsAccordionCard(
-                    title = tr("App Updates"),
+                    title = tr(SettingsSection.APP_UPDATES.title),
                     subtitle = aboutSubtitle,
                     icon = Icons.Default.SystemUpdate,
-                    expanded = selectedSectionKey == "about_updates",
-                    onToggle = { openSettingsSection("about_updates") },
+                    expanded = selectedSectionKey == SettingsSection.APP_UPDATES.routeKey,
+                    onToggle = { openSettingsSection(SettingsSection.APP_UPDATES) },
                     showHeader = selectedSectionKey == null
                 ) {
                     AboutUpdatesSettingsCard(
@@ -844,17 +761,6 @@ internal fun SettingsScreen(
 
         }
     }
-}
-
-@Composable
-private fun SettingsSectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 6.dp, top = 8.dp, bottom = 2.dp)
-    )
 }
 
 @Composable
