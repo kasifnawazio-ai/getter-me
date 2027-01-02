@@ -85,8 +85,8 @@ android {
         applicationId = "com.getter.me"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.1.0-me.1"
+        versionCode = 16
+        versionName = "1.1.0-me.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updateManifestUrl\"")
