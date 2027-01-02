@@ -36,8 +36,7 @@ internal fun SettingsTab(
     onOpenSpeedLimitDialog: () -> Unit,
     onOpenSchedulerDialog: () -> Unit,
     onCheckAppUpdatesNow: () -> Unit,
-    onOpenAppUpdateDialog: () -> Unit,
-    onOpenSupportDonateDialog: () -> Unit
+    onOpenAppUpdateDialog: () -> Unit
 ) {
     val context = LocalContext.current
     val maxConnections by UserPreferencesManager.maxThreadsPerTask.collectAsStateWithLifecycle()
@@ -56,7 +55,6 @@ internal fun SettingsTab(
     val downloadDirectoryTreeUri by UserPreferencesManager.downloadDirectoryTreeUri.collectAsStateWithLifecycle()
     val deletePref by UserPreferencesManager.deleteActionPreference.collectAsStateWithLifecycle()
     val clipboardGrabberEnabled by UserPreferencesManager.clipboardGrabberEnabled.collectAsStateWithLifecycle()
-    val nerdModeEnabled by UserPreferencesManager.nerdModeEnabled.collectAsStateWithLifecycle()
     val showFilePreviews by UserPreferencesManager.showFilePreviews.collectAsStateWithLifecycle()
     val batterySaverEnabled by UserPreferencesManager.batterySaverEnabled.collectAsStateWithLifecycle()
     val smartDuplicateDetection by UserPreferencesManager.smartDuplicateDetection.collectAsStateWithLifecycle()
@@ -87,8 +85,6 @@ internal fun SettingsTab(
         onTransferCardSizeChange = { UserPreferencesManager.setTransferCardSize(it) },
         showFilePreviews = showFilePreviews,
         onShowFilePreviewsChange = { UserPreferencesManager.setShowFilePreviews(it) },
-        nerdModeEnabled = nerdModeEnabled,
-        onNerdModeChange = { UserPreferencesManager.setNerdModeEnabled(it) },
         maxConnections = maxConnections,
         onMaxConnectionsChange = { UserPreferencesManager.setMaxThreadsPerTask(it) },
         maxConcurrentDownloads = maxConcurrentDownloads,
@@ -269,7 +265,6 @@ internal fun SettingsTab(
         appUpdateState = appUpdateState,
         lastAppUpdateCheckAtMs = lastAppUpdateCheckAtMs,
         onCheckAppUpdatesNow = onCheckAppUpdatesNow,
-        onOpenAppUpdateDialog = onOpenAppUpdateDialog,
-        onOpenSupportDonateDialog = onOpenSupportDonateDialog
+        onOpenAppUpdateDialog = onOpenAppUpdateDialog
     )
 }

@@ -114,7 +114,6 @@ import com.getter.ui.components.HarmfulFileOpenWarningDialog
 import com.getter.ui.components.PreFlightDownloadDialog
 import com.getter.ui.components.RawHeadersDialog
 import com.getter.ui.components.ScheduleDownloadDialog
-import com.getter.ui.components.SupportAndDonateDialog
 import com.getter.ui.components.VLC_PACKAGE_NAME
 import com.getter.ui.components.buildFirstRunSetupSteps
 import com.getter.ui.components.videoAddedText
@@ -221,7 +220,6 @@ fun GetterAppShell(
     val autoCheckAppUpdates by UserPreferencesManager.autoCheckAppUpdates.collectAsStateWithLifecycle()
     var showAppUpdateDialog by remember { mutableStateOf(false) }
     var lastAutoPromptedVersion by rememberSaveable { mutableStateOf("") }
-    var showSupportDonateDialog by remember { mutableStateOf(false) }
 
     var isBatteryUnrestricted by remember {
         mutableStateOf(BackgroundPermissionsHelper.isIgnoringBatteryOptimizations(context))
@@ -699,7 +697,6 @@ fun GetterAppShell(
                             }
                         },
                         onOpenAppUpdateDialog = { showAppUpdateDialog = true },
-                        onOpenSupportDonateDialog = { showSupportDonateDialog = true }
                     )
                             }
                         }
@@ -1147,7 +1144,4 @@ fun GetterAppShell(
         )
     }
 
-    if (showSupportDonateDialog) {
-        SupportAndDonateDialog(onDismiss = { showSupportDonateDialog = false })
-    }
 }
