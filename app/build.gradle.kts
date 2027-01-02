@@ -83,9 +83,6 @@ if (releaseCertSha256.isNotEmpty() && derivedCertSha256.isNotEmpty() && releaseC
 val effectiveCertSha256 = derivedCertSha256.ifEmpty { releaseCertSha256 }
 
 val releaseAbis = listOf("arm64-v8a")
-val isReleaseBuildRequested = gradle.startParameter.taskNames.any {
-    it.contains("Release", ignoreCase = true) || it.contains("GitHubRelease", ignoreCase = true)
-}
 
 val expressiveFontResDirectory = layout.buildDirectory.dir("generated/expressive-font-res")
 val downloadGoogleSansFlexFont by tasks.registering {
@@ -130,8 +127,8 @@ android {
         applicationId = "com.getter.me"
         minSdk = 33
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.1.0-me.4"
+        versionCode = 19
+        versionName = "1.1.0-me.5"
 
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -150,16 +147,11 @@ android {
             arg("room.incremental", "true")
             arg("room.expandProjection", "true")
         }
-    }
 
-    // Personal-use build for the Infinix Note 12 X670: 64-bit ARM only.
-    // No universal, 32-bit ARM, or x86 release APK is produced.
-    splits {
-        abi {
-            isEnable = isReleaseBuildRequested
-            reset()
-            include(*releaseAbis.toTypedArray())
-            isUniversalApk = false
+        // Build one directly installable APK containing only the device's native ABI.
+        // Avoid publishing an ABI split that some OEM installer flows may mishandle.
+        ndk {
+            abiFilters += releaseAbis
         }
     }
 
@@ -321,7 +313,7 @@ fun releaseJsonString(value: String): String = buildString {
  */
 tasks.register("prepareGitHubRelease") {
     group = "distribution"
-    description = "Builds and collects the Infinix Note 12 X670 arm64-v8a APK for a GitHub release."
+    description = "Builds and collects a standalone Infinix Note 12 X670 arm64-v8a APK for a GitHub release."
     dependsOn("assembleRelease")
     doFirst {
         check(hasReleaseSigning && derivedCertSha256.isNotBlank()) {
@@ -342,7 +334,7 @@ tasks.register("prepareGitHubRelease") {
         outDir.mkdirs()
 
         fun collect(abi: String): ReleaseAsset {
-            val source = File(apkDir, "app-$abi-release.apk")
+            val source = File(apkDir, "app-release.apk")
             check(source.isFile) { "Missing ${source.name}. Is release signing configured?" }
             val target = File(outDir, "Getter-$tag-$abi.apk")
             source.copyTo(target, overwrite = true)

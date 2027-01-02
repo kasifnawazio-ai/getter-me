@@ -234,12 +234,28 @@ jobs:
           (( ${#APKS[@]} == 1 )) || { echo "::error::Expected exactly one X670 arm64 APK, found ${#APKS[@]}"; exit 1; }
           APK="${APKS[0]}"
           [[ "$(basename "$APK")" == "Getter-v${VERSION_NAME}-arm64-v8a.apk" ]] || { echo "::error::Unexpected APK filename: $APK"; exit 1; }
-          "$APK_SIGNER" verify --verbose --print-certs "$APK"
+          # Re-sign explicitly with all standard APK schemes. Release CI previously
+          # observed v3-only output despite Gradle's v1/v2/v3 signing flags.
+          "$APK_SIGNER" sign \
+            --ks "$GETTER_STORE_FILE" \
+            --ks-key-alias "$GETTER_KEY_ALIAS" \
+            --ks-pass env:GETTER_STORE_PASSWORD \
+            --key-pass env:GETTER_KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            "$APK"
+          VERIFY_OUTPUT="$("$APK_SIGNER" verify --verbose --print-certs "$APK")"
+          echo "$VERIFY_OUTPUT"
+          grep -Fq "Verified using v1 scheme (JAR signing): true" <<<"$VERIFY_OUTPUT" || { echo "::error::APK v1 signature is missing"; exit 1; }
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" <<<"$VERIFY_OUTPUT" || { echo "::error::APK v2 signature is missing"; exit 1; }
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" <<<"$VERIFY_OUTPUT" || { echo "::error::APK v3 signature is missing"; exit 1; }
           AAPT="$(dirname "$APK_SIGNER")/aapt"
           [[ -x "$AAPT" ]] || { echo "::error::Android aapt was not found"; exit 1; }
           BADGING="$("$AAPT" dump badging "$APK")"
           grep -Fq "package: name='com.getter.me'" <<<"$BADGING" || { echo "::error::Unexpected application ID"; exit 1; }
           grep -Fq "sdkVersion:'33'" <<<"$BADGING" || { echo "::error::APK minimum Android version is not API 33"; exit 1; }
+          grep -Fq "native-code: 'arm64-v8a'" <<<"$BADGING" || { echo "::error::APK does not contain the required arm64-v8a native ABI"; exit 1; }
           ZIP_PATH="$OUT_DIR/Getter-v$VERSION_NAME-release.zip"
           zip -j -9 "$ZIP_PATH" "$OUT_DIR"/*.apk "$OUT_DIR/version.json" "$OUT_DIR/SHA256SUMS.txt" "$OUT_DIR/RELEASE_NOTES.md"
           (cd "$OUT_DIR" && sha256sum "$(basename "$ZIP_PATH")" >> SHA256SUMS.txt)
