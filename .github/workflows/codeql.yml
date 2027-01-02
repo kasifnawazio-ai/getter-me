@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  analyze:
-    name: CodeQL (Kotlin and GitHub Actions)
+  analyze-kotlin:
+    name: CodeQL (Kotlin / Android)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -33,15 +33,37 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      - name: Initialize CodeQL
+      - name: Initialize CodeQL for Kotlin
         uses: github/codeql-action/init@v4
         with:
-          languages: java-kotlin, actions
+          languages: java-kotlin
           build-mode: manual
           queries: security-extended
 
       - name: Build Kotlin/Android sources for analysis
         run: ./gradlew :app:assembleDebug --console=plain
 
-      - name: Perform CodeQL analysis
+      - name: Perform Kotlin/Android analysis
+        uses: github/codeql-action/analyze@v4
+
+  analyze-actions:
+    name: CodeQL (GitHub Actions workflows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Initialize CodeQL for GitHub Actions
+        uses: github/codeql-action/init@v4
+        with:
+          languages: actions
+          build-mode: none
+          queries: security-extended
+
+      - name: Perform workflow analysis
         uses: github/codeql-action/analyze@v4
