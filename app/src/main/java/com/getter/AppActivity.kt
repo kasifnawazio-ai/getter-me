@@ -1,6 +1,8 @@
 package com.getter
 
 import android.content.Intent
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,7 +24,6 @@ import com.getter.core.AppIcon
 import com.getter.core.AppIntegrityGuard
 import com.getter.core.DownloadManagerCore
 import com.getter.core.FileSafetyScanner
-import com.getter.core.I18n
 import com.getter.core.MdmFileUtils
 import com.getter.core.UserPreferencesManager
 import com.getter.core.tr
@@ -33,13 +34,25 @@ import com.getter.ui.NotificationCancelRequest
 import com.getter.ui.PreFlightRequest
 import com.getter.ui.theme.GetterTheme
 import com.getter.ui.theme.LocalTransferCardSize
-import com.getter.ui.theme.parseHexColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import android.os.LocaleList
+import java.util.Locale
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class AppActivity : ComponentActivity() {
+    /** Keep app-owned UI in English (India), independent of the device's overall language. */
+    override fun attachBaseContext(newBase: Context) {
+        val locale = Locale.forLanguageTag("en-IN")
+        Locale.setDefault(locale)
+        val configuration = Configuration(newBase.resources.configuration).apply {
+            setLocale(locale)
+            setLayoutDirection(locale)
+        }
+        super.attachBaseContext(newBase.createConfigurationContext(configuration))
+    }
+
     private val _pendingSharedPreFlight = MutableStateFlow<PreFlightRequest?>(null)
     private val _pendingCancelRequest = MutableStateFlow<NotificationCancelRequest?>(null)
 
@@ -47,8 +60,6 @@ class AppActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val integrityVerdict = AppIntegrityGuard.verify(applicationContext)
         UserPreferencesManager.init(applicationContext)
-        I18n.init(applicationContext)
-        I18n.onSystemLocaleChanged(applicationContext)
 
         FileSafetyScanner.init(applicationContext)
         DownloadManagerCore.init(applicationContext)
@@ -70,22 +81,16 @@ class AppActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val themeChoice by UserPreferencesManager.themeChoice.collectAsStateWithLifecycle()
-            val fontChoice by UserPreferencesManager.fontFamily.collectAsStateWithLifecycle()
             val transferCardSize by UserPreferencesManager.transferCardSize.collectAsStateWithLifecycle()
-            val customThemePrimaryHex by UserPreferencesManager.customThemePrimaryHex.collectAsStateWithLifecycle()
-            val customPrimaryColor = remember(customThemePrimaryHex) { parseHexColor(customThemePrimaryHex) }
             val pendingShared by _pendingSharedPreFlight.asStateFlow().collectAsStateWithLifecycle()
             val pendingCancel by _pendingCancelRequest.asStateFlow().collectAsStateWithLifecycle()
 
             GetterTheme(
                 theme = themeChoice.active(isSystemInDarkTheme()),
-                fontChoice = fontChoice,
-                customPrimary = customPrimaryColor
             ) {
                 var showUnofficialNotice by rememberSaveable { mutableStateOf(!integrityVerdict.isTrusted) }
                 CompositionLocalProvider(LocalTransferCardSize provides transferCardSize) {
                     GetterAppShell(
-                        fontChoice = fontChoice,
                         incomingSharedRequest = pendingShared,
                         onConsumeSharedRequest = { _pendingSharedPreFlight.value = null },
                         incomingCancelRequest = pendingCancel,
