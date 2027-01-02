@@ -12,6 +12,15 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+/*
+ * Enables a reproducible dependency lockfile for CI vulnerability scanning.
+ * The lockfile is generated on the runner and does not alter the published APK
+ * unless an explicit dependency lock is committed.
+ */
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 val keystoreProps = Properties().apply {
     val propsFile = rootProject.file("keystore.properties")
     if (propsFile.exists() && propsFile.isFile) {
