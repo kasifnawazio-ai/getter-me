@@ -37,9 +37,19 @@ jobs:
           java-version: "21"
 
       - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
+
+      # The Android toolchain creates this cache directory on first use.
+      # Pre-create it before Gradle fingerprints configuration inputs so the
+      # second invocation can reuse the Configuration Cache entry.
+      - name: Prepare Android user cache directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          ANDROID_CACHE_HOME="${ANDROID_USER_HOME:-$HOME/.config/.android}"
+          mkdir -p "$ANDROID_CACHE_HOME/cache"
 
       - name: Run debug build and tests with configuration cache (first run)
         shell: bash
@@ -74,7 +84,7 @@ jobs:
         with:
           name: gradle-configuration-cache-experiment
           path: |
-            app/build/reports/configuration-cache/
-            app/build/reports/profile/
+            build/reports/configuration-cache/
+            build/reports/profile/
           if-no-files-found: ignore
           retention-days: 7
