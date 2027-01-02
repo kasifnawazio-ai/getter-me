@@ -115,9 +115,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write
-    name: Build, sign and publish APKs
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
     env:
       GETTER_SIGNING_BUNDLE_BASE64: ${{ secrets.GETTER_SIGNING_BUNDLE_BASE64 }}
       GETTER_UPDATE_MANIFEST_URL: https://github.com/${{ github.repository }}/releases/latest/download/version.json
