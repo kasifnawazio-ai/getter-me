@@ -23,9 +23,24 @@ class SettingsSectionTest {
     }
 
     @Test
-    fun everyCategoryHasADisplayTitle() {
+    fun everyCategoryHasADisplayTitleAndDescription() {
         SettingsSection.entries.forEach { section ->
             assertNotNull(section.title.takeIf { it.isNotBlank() })
+            assertNotNull(section.description.takeIf { it.isNotBlank() })
+        }
+    }
+
+    @Test
+    fun landingPageUsesThreeConsistentCategoryGroups() {
+        val sections = SettingsSection.entries
+        val groups = sections.map { it.groupTitle }.distinct()
+
+        assertEquals(
+            listOf("DOWNLOADS & BROWSER", "CONNECTIVITY & DEVICE", "PERSONALISATION"),
+            groups
+        )
+        sections.forEach { section ->
+            assertNotNull(section.groupTitle.takeIf { it.isNotBlank() })
         }
     }
 }
