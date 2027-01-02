@@ -42,7 +42,7 @@ jobs:
           cache-provider: basic
 
       - name: Generate the app lockfile and SHA-256 verification metadata
-        run: ./gradlew :app:dependencies --write-locks --write-verification-metadata sha256 --console=plain
+        run: ./gradlew testDebugUnitTest compileDebugAndroidTestKotlin assembleDebug assembleRelease --write-locks --write-verification-metadata sha256 --console=plain
 
       - name: Print generated files for the initial reviewed baseline
         shell: bash
