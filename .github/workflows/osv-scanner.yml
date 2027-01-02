@@ -23,7 +23,7 @@ jobs:
   resolve-gradle-dependencies:
     needs: detect-changes
     if: needs.detect-changes.outputs.run_checks == 'true'
-    name: Resolve release dependencies and create lockfile
+    name: Bootstrap all Gradle locks and dependency checksums
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -41,11 +41,21 @@ jobs:
         with:
           cache-provider: basic
 
-      - name: Resolve runtime dependencies and write Gradle lockfile
-        run: ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --write-locks --console=plain
+      - name: Generate the app lockfile and SHA-256 verification metadata
+        run: ./gradlew :app:dependencies --write-locks --write-verification-metadata sha256 --console=plain
 
-      - name: Verify generated lockfile
-        run: test -s app/gradle.lockfile
+      - name: Print generated files for the initial reviewed baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/gradle.lockfile
+          test -s gradle/verification-metadata.xml
+          echo "BEGIN_DEPENDENCY_LOCKFILE"
+          cat app/gradle.lockfile
+          echo "END_DEPENDENCY_LOCKFILE"
+          echo "BEGIN_DEPENDENCY_VERIFICATION_METADATA"
+          cat gradle/verification-metadata.xml
+          echo "END_DEPENDENCY_VERIFICATION_METADATA"
 
       - name: Upload resolved dependency lockfile
         uses: actions/upload-artifact@v4
