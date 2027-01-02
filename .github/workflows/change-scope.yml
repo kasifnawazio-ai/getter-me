@@ -1,0 +1,140 @@
+name: Detect CI change scope
+
+on:
+  workflow_call:
+    outputs:
+      run_checks:
+        description: Whether build, CodeQL Kotlin and OSV checks should run.
+        value: ${{ jobs.detect.outputs.run_checks }}
+      run_workflow_analysis:
+        description: Whether CodeQL GitHub Actions analysis should run.
+        value: ${{ jobs.detect.outputs.run_workflow_analysis }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  detect:
+    name: Detect relevant changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run_checks: ${{ steps.scope.outputs.run_checks }}
+      run_workflow_analysis: ${{ steps.scope.outputs.run_workflow_analysis }}
+    steps:
+      - name: Classify changed files
+        id: scope
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const eventName = context.eventName;
+            let files = [];
+            let forceRun = false;
+
+            try {
+              if (eventName === "pull_request") {
+                const pullRequest = context.payload.pull_request;
+                if (!pullRequest?.number) {
+                  forceRun = true;
+                } else {
+                  const changedFiles = await github.paginate(
+                    github.rest.pulls.listFiles,
+                    {
+                      owner,
+                      repo,
+                      pull_number: pullRequest.number,
+                      per_page: 100,
+                    }
+                  );
+                  files = changedFiles.map((file) => file.filename);
+
+                  // If GitHub's changed-file count exceeds the returned list,
+                  // do not trust an incomplete diff to skip security checks.
+                  if (
+                    Number(pullRequest.changed_files ?? 0) > files.length
+                  ) {
+                    core.warning(
+                      "The complete PR file list was not returned; running every check."
+                    );
+                    forceRun = true;
+                  }
+                }
+              } else if (eventName === "push") {
+                const before = context.payload.before;
+                const after = context.payload.after ?? context.sha;
+
+                if (!before || /^0+$/.test(before)) {
+                  // New branch or missing comparison base: fail open.
+                  forceRun = true;
+                } else {
+                  const comparison = await github.rest.repos.compareCommits({
+                    owner,
+                    repo,
+                    base: before,
+                    head: after,
+                    per_page: 100,
+                  });
+
+                  files = (comparison.data.files ?? []).map(
+                    (file) => file.filename
+                  );
+
+                  // GitHub's compare endpoint caps returned file details.
+                  // At the cap, assume the list may be incomplete.
+                  if (
+                    !comparison.data.files ||
+                    comparison.data.files.length >= 300 ||
+                    files.length === 0
+                  ) {
+                    core.warning(
+                      "The push file comparison may be incomplete; running every check."
+                    );
+                    forceRun = true;
+                  }
+                }
+              } else {
+                // Scheduled and manually-dispatched scans always run.
+                forceRun = true;
+              }
+            } catch (error) {
+              // Fail open on API/diff errors so classification can never silently suppress CI.
+              core.warning(
+                `Could not classify changed files (${error.message}); running every check.`
+              );
+              forceRun = true;
+            }
+
+            const isDocumentationOnly = (path) => {
+              const normalized = path.toLowerCase();
+              return (
+                normalized.endsWith(".md") ||
+                normalized.startsWith("docs/") ||
+                normalized === "version.json"
+              );
+            };
+
+            const runChecks =
+              forceRun || files.some((path) => !isDocumentationOnly(path));
+
+            const runWorkflowAnalysis =
+              forceRun ||
+              files.some(
+                (path) =>
+                  path.startsWith(".github/workflows/") ||
+                  path.startsWith(".github/actions/") ||
+                  path.startsWith(".github/scripts/")
+              );
+
+            core.setOutput("run_checks", runChecks ? "true" : "false");
+            core.setOutput(
+              "run_workflow_analysis",
+              runWorkflowAnalysis ? "true" : "false"
+            );
+
+            core.info(`Changed files: ${files.length}`);
+            core.info(`Build / Kotlin CodeQL / OSV: ${runChecks}`);
+            core.info(`CodeQL workflow analysis: ${runWorkflowAnalysis}`);

@@ -12,10 +12,17 @@ on:
 permissions:
   actions: read
   contents: read
-  security-events: write
 
 jobs:
+  detect-changes:
+    uses: ./.github/workflows/change-scope.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   resolve-gradle-dependencies:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run_checks == 'true'
     name: Resolve release dependencies and create lockfile
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -50,7 +57,8 @@ jobs:
 
   osv-scan:
     name: OSV vulnerability scan
-    needs: resolve-gradle-dependencies
+    needs: [detect-changes, resolve-gradle-dependencies]
+    if: needs.detect-changes.outputs.run_checks == 'true'
     permissions:
       actions: read
       contents: read
