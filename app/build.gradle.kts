@@ -73,7 +73,7 @@ if (releaseCertSha256.isNotEmpty() && derivedCertSha256.isNotEmpty() && releaseC
 }
 val effectiveCertSha256 = derivedCertSha256.ifEmpty { releaseCertSha256 }
 
-val releaseAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+val releaseAbis = listOf("arm64-v8a")
 val isReleaseBuildRequested = gradle.startParameter.taskNames.any {
     it.contains("Release", ignoreCase = true) || it.contains("GitHubRelease", ignoreCase = true)
 }
@@ -119,13 +119,13 @@ android {
 
     defaultConfig {
         applicationId = "com.getter.me"
-        minSdk = 26
+        minSdk = 33
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.1.0-me.2"
+        versionCode = 17
+        versionName = "1.1.0-me.3"
+
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        resourceConfigurations += listOf("en", "en-rIN")
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updateManifestUrl\"")
         buildConfigField("String", "GUMROAD_DONATE_URL", "\"$gumroadUrl\"")
         buildConfigField("String", "GUMROAD_PRODUCT_ID", "\"$gumroadProductId\"")
@@ -143,14 +143,14 @@ android {
         }
     }
 
-    // Release builds produce one APK per CPU type plus a universal APK. Every APK has the
-    // same versionCode, so a device can move between the universal and its own APK freely.
+    // Personal-use build for the Infinix Note 12 X670: 64-bit ARM only.
+    // No universal, 32-bit ARM, or x86 release APK is produced.
     splits {
         abi {
             isEnable = isReleaseBuildRequested
             reset()
             include(*releaseAbis.toTypedArray())
-            isUniversalApk = true
+            isUniversalApk = false
         }
     }
 
@@ -216,8 +216,6 @@ android {
         }
         jniLibs {
             useLegacyPackaging = true
-            // 32-bit x86 is not supported; keep its libraries out of every APK.
-            excludes += "lib/x86/**"
         }
     }
 }
@@ -276,7 +274,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
-class ReleaseAsset(val abi: String?, val file: File, val sha: String)
+class ReleaseAsset(val abi: String, val file: File, val sha: String)
 
 fun releaseSha256(file: File): String {
     val digest = MessageDigest.getInstance("SHA-256")
@@ -314,7 +312,7 @@ fun releaseJsonString(value: String): String = buildString {
  */
 tasks.register("prepareGitHubRelease") {
     group = "distribution"
-    description = "Builds and collects the per-CPU and universal APKs for a GitHub release."
+    description = "Builds and collects the Infinix Note 12 X670 arm64-v8a APK for a GitHub release."
     dependsOn("assembleRelease")
     doFirst {
         check(hasReleaseSigning && derivedCertSha256.isNotBlank()) {
@@ -334,23 +332,26 @@ tasks.register("prepareGitHubRelease") {
         outDir.deleteRecursively()
         outDir.mkdirs()
 
-        fun collect(abi: String?): ReleaseAsset {
-            val source = File(apkDir, "app-${abi ?: "universal"}-release.apk")
+        fun collect(abi: String): ReleaseAsset {
+            val source = File(apkDir, "app-$abi-release.apk")
             check(source.isFile) { "Missing ${source.name}. Is release signing configured?" }
-            val target = File(outDir, if (abi == null) "Getter-$tag.apk" else "Getter-$tag-$abi.apk")
+            val target = File(outDir, "Getter-$tag-$abi.apk")
             source.copyTo(target, overwrite = true)
             return ReleaseAsset(abi, target, releaseSha256(target))
         }
 
-        val universal = collect(null)
-        val perAbi = releaseAbis.map { collect(it) }
-        val all = perAbi + universal
+        check(releaseAbis == listOf("arm64-v8a")) {
+            "This personal-use release must remain arm64-v8a only."
+        }
+        val deviceApk = collect(releaseAbis.single())
+        val perAbi = listOf(deviceApk)
+        val all = perAbi
 
         val changelogPath = (findProperty("releaseChangelogFile") as String?)?.trim().orEmpty()
         val changelog = if (changelogPath.isNotEmpty()) file(changelogPath).readText().trim() else ""
 
         val apksJson = perAbi.joinToString(",\n") { asset ->
-            "    ${releaseJsonString(asset.abi!!)}: {\n" +
+            "    ${releaseJsonString(asset.abi)}: {\n" +
                 "      \"url\": ${releaseJsonString("$downloadBase/${asset.file.name}")},\n" +
                 "      \"sha256\": ${releaseJsonString(asset.sha)},\n" +
                 "      \"size\": ${asset.file.length()}\n" +
@@ -360,8 +361,10 @@ tasks.register("prepareGitHubRelease") {
             "{\n" +
                 "  \"versionCode\": $versionCode,\n" +
                 "  \"versionName\": ${releaseJsonString(versionName)},\n" +
-                "  \"apkUrl\": ${releaseJsonString("$downloadBase/${universal.file.name}")},\n" +
-                "  \"apkSha256\": ${releaseJsonString(universal.sha)},\n" +
+                "  \"deviceProfile\": \"Infinix Note 12 X670\",\n" +
+                "  \"supportedAbis\": [\"arm64-v8a\"],\n" +
+                "  \"apkUrl\": \"\",\n" +
+                "  \"apkSha256\": \"\",\n" +
                 "  \"apks\": {\n$apksJson\n  },\n" +
                 "  \"changelog\": ${releaseJsonString(changelog)},\n" +
                 "  \"mandatory\": false,\n" +
@@ -374,27 +377,21 @@ tasks.register("prepareGitHubRelease") {
         )
 
         fun mb(file: File) = "%.1f MB".format(Locale.ROOT, file.length() / 1_048_576.0)
-        val abiLabels = mapOf(
-            "arm64-v8a" to "Almost all phones and tablets (64-bit ARM)",
-            "armeabi-v7a" to "Older or budget phones running 32-bit Android",
-            "x86_64" to "Emulators, Chromebooks and x86 tablets"
-        )
         val notes = buildString {
             if (changelog.isNotEmpty()) {
-                append("## What's new\n\n").append(changelog).append("\n\n")
+                append("## Release notes\n\n").append(changelog).append("\n\n")
             }
+            append("## Device compatibility\n\n")
+            append("This personal-use build is tailored for the **Infinix Note 12 (X670 / X670-GL)**.\n")
+            append("- Android 13 (API 33) or newer.\n")
+            append("- 64-bit ARM only (**arm64-v8a**).\n")
+            append("- No universal, 32-bit ARM, or x86 APK is included.\n\n")
             append("## Download\n\n")
-            append("**Not sure which file? Download [`${universal.file.name}`]($downloadBase/${universal.file.name})** (${mb(universal.file)}). It works on every Android 8.0+ device.\n\n")
-            append("<details>\n<summary>Smaller download for your device's CPU (optional)</summary>\n\n")
-            append("| File | For | Size |\n|---|---|---|\n")
-            perAbi.forEach { asset ->
-                append("| [`${asset.file.name}`]($downloadBase/${asset.file.name}) | ${abiLabels[asset.abi]} | ${mb(asset.file)} |\n")
-            }
-            append("\nIf a file won't install, use the universal APK above. Every APK is signed with the same key, ")
-            append("and in-app updates download the smaller APK for your device automatically.\n\n</details>\n\n")
-            append("<details>\n<summary>SHA-256 checksums</summary>\n\n```\n")
+            append("Download [`${deviceApk.file.name}`]($downloadBase/${deviceApk.file.name}) (${mb(deviceApk.file)}). ")
+            append("This APK is not intended for other phone models or CPU architectures.\n\n")
+            append("## SHA-256 checksum\n\n```\n")
             all.forEach { append("${it.sha}  ${it.file.name}\n") }
-            append("```\n\n</details>\n")
+            append("```\n")
         }
         File(outDir, "RELEASE_NOTES.md").writeText(notes)
 
