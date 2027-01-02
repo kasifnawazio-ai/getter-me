@@ -38,32 +38,6 @@ enum class AppThemeStyle(
     }
 }
 
-enum class AppFontFamily(
-    private val displayNameSource: String
-) {
-    MODERN_SANS("Sans"),
-    ROUNDED_CLEAN("System"),
-    MONTSERRAT("Montserrat"),
-    POPPINS_BOLD("Bold Sans"),
-    BARLOW_HEAVY("Heavy Tech"),
-    EDITORIAL_SERIF("Serif"),
-    TECHNICAL_MONO("Mono"),
-    CHAKRA_PETCH("Chakra Tech"),
-    SPACE_GROTESK("Space Grotesk"),
-    JETBRAINS_MONO("JetBrains"),
-    ORBITRON("Orbitron");
-
-    val displayName: String get() = tr(displayNameSource)
-
-    companion object {
-        val DEFAULT = CHAKRA_PETCH
-
-        fun fromName(raw: String?): AppFontFamily {
-            return entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: DEFAULT
-        }
-    }
-}
-
 private val ObsidianColorScheme: ColorScheme = darkColorScheme(
     primary = Color(0xFF388BFD),
     onPrimary = Color(0xFFFFFFFF),
