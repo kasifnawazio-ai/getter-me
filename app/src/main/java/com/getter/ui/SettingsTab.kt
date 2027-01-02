@@ -19,10 +19,6 @@ import com.getter.core.onNetworkOrPolicyChanged
 import com.getter.core.refreshDynamicRateLimits
 import com.getter.core.refreshSchedulerState
 import com.getter.core.tr
-import com.getter.torrent.TorrentEngineManager
-import com.getter.torrent.applyEngineSettings
-import com.getter.torrent.onNetworkOrPolicyChanged
-import com.getter.torrent.refreshPublicTrackersList
 import com.getter.ui.screens.SettingsScreen
 import com.getter.ui.theme.AppFontFamily
 import com.getter.ui.theme.LocalTransferCardSize
@@ -70,22 +66,6 @@ internal fun SettingsTab(
     val nativeSafetyScanEnabled by UserPreferencesManager.nativeSafetyScanEnabled.collectAsStateWithLifecycle()
     val bandwidthPriorityMode by UserPreferencesManager.bandwidthPriorityMode.collectAsStateWithLifecycle()
     val safetyReports by FileSafetyScanner.scanReports.collectAsStateWithLifecycle()
-    val torrentMaxDownloadKbps by UserPreferencesManager.torrentMaxDownloadKbps.collectAsStateWithLifecycle()
-    val torrentMaxUploadKbps by UserPreferencesManager.torrentMaxUploadKbps.collectAsStateWithLifecycle()
-    val torrentStopSeedingAtRatioOne by UserPreferencesManager.torrentStopSeedingAtRatioOne.collectAsStateWithLifecycle()
-    val torrentStopSeedingOnMobileData by UserPreferencesManager.torrentStopSeedingOnMobileData.collectAsStateWithLifecycle()
-    val torrentEnableDht by UserPreferencesManager.torrentEnableDht.collectAsStateWithLifecycle()
-    val torrentEnablePex by UserPreferencesManager.torrentEnablePex.collectAsStateWithLifecycle()
-    val torrentEnableLsd by UserPreferencesManager.torrentEnableLsd.collectAsStateWithLifecycle()
-    val torrentPeerCountries by UserPreferencesManager.torrentPeerCountries.collectAsStateWithLifecycle()
-    val torrentEncryptionMode by UserPreferencesManager.torrentEncryptionMode.collectAsStateWithLifecycle()
-    val torrentDefaultSequential by UserPreferencesManager.torrentDefaultSequential.collectAsStateWithLifecycle()
-    val torrentAutoExportToPublicDownloads by UserPreferencesManager.torrentAutoExportToPublicDownloads.collectAsStateWithLifecycle()
-    val torrentAutoInjectPublicTrackers by UserPreferencesManager.torrentAutoInjectPublicTrackers.collectAsStateWithLifecycle()
-    val torrentPublicTrackers by UserPreferencesManager.torrentPublicTrackers.collectAsStateWithLifecycle()
-    val torrentTrackersUpdatedAtMs by UserPreferencesManager.torrentTrackersUpdatedAtMs.collectAsStateWithLifecycle()
-    val torrentDhtNodeCount by TorrentEngineManager.dhtNodeCount.collectAsStateWithLifecycle()
-    val torrentHasSavedDhtState by TorrentEngineManager.hasSavedDhtState.collectAsStateWithLifecycle()
     val globalSpeedLimitKbps by UserPreferencesManager.globalSpeedLimitKbps.collectAsStateWithLifecycle()
     val throttleOnlyOnMetered by UserPreferencesManager.throttleOnlyOnMetered.collectAsStateWithLifecycle()
     val schedulerEnabled by UserPreferencesManager.schedulerEnabled.collectAsStateWithLifecycle()
@@ -118,12 +98,10 @@ internal fun SettingsTab(
         maxConcurrentDownloads = maxConcurrentDownloads,
         onMaxConcurrentChange = { count ->
             UserPreferencesManager.setMaxConcurrentDownloads(count)
-            TorrentEngineManager.applyEngineSettings()
         },
         batterySaverEnabled = batterySaverEnabled,
         onBatterySaverChange = { enabled ->
             UserPreferencesManager.setBatterySaverEnabled(enabled)
-            TorrentEngineManager.applyEngineSettings()
         },
         smartDuplicateDetection = smartDuplicateDetection,
         onSmartDuplicateDetectionChange = { UserPreferencesManager.setSmartDuplicateDetection(it) },
@@ -144,12 +122,10 @@ internal fun SettingsTab(
                     onAskBandwidthPriorityPermission()
                 } else {
                     UserPreferencesManager.setBandwidthPriorityMode(true)
-                    TorrentEngineManager.applyEngineSettings()
                     Toast.makeText(context, tr("Bandwidth Priority Mode enabled"), Toast.LENGTH_SHORT).show()
                 }
             } else {
                 UserPreferencesManager.setBandwidthPriorityMode(false)
-                TorrentEngineManager.applyEngineSettings()
             }
         },
         onRequestUnrestrictedData = {
@@ -168,7 +144,6 @@ internal fun SettingsTab(
         onAutoResumeChange = { enabled ->
             UserPreferencesManager.setAutoResumeOnReconnect(enabled)
             DownloadManagerCore.onNetworkOrPolicyChanged()
-            TorrentEngineManager.onNetworkOrPolicyChanged()
         },
         onAutoRefreshLinksChange = { enabled ->
             UserPreferencesManager.setAutoRefreshExpiredLinks(enabled)
@@ -184,25 +159,21 @@ internal fun SettingsTab(
         onWifiOnlyChange = { enabled ->
             UserPreferencesManager.setWifiOnlyDownloads(enabled)
             DownloadManagerCore.onNetworkOrPolicyChanged()
-            TorrentEngineManager.onNetworkOrPolicyChanged()
         },
         pauseOnMeteredData = pauseOnMeteredData,
         onPauseOnMeteredChange = { enabled ->
             UserPreferencesManager.setPauseOnMeteredData(enabled)
             DownloadManagerCore.onNetworkOrPolicyChanged()
-            TorrentEngineManager.onNetworkOrPolicyChanged()
         },
         dailyCellularCapMb = dailyCellularCapMb,
         dailyCellularUsedBytes = dailyCellularUsedBytes,
         onDailyCapChange = { capMb ->
             UserPreferencesManager.setDailyCellularCapMb(capMb)
             DownloadManagerCore.onNetworkOrPolicyChanged()
-            TorrentEngineManager.onNetworkOrPolicyChanged()
         },
         onResetDailyUsage = {
             UserPreferencesManager.resetDailyCellularUsage()
             DownloadManagerCore.onNetworkOrPolicyChanged()
-            TorrentEngineManager.onNetworkOrPolicyChanged()
             Toast.makeText(context, tr("Daily mobile counter reset"), Toast.LENGTH_SHORT).show()
         },
         perTaskCellularCapMb = perTaskCellularCapMb,
@@ -221,14 +192,12 @@ internal fun SettingsTab(
             )
             DownloadScheduler.syncScheduleAlarms(context)
             DownloadManagerCore.onNetworkOrPolicyChanged()
-            TorrentEngineManager.onNetworkOrPolicyChanged()
         },
         onOpenFreeNightDialog = onOpenFreeNightDialog,
         onTurnOffAllDataLimits = {
             UserPreferencesManager.disableAllMobileDataLimits()
             DownloadScheduler.syncScheduleAlarms(context)
             DownloadManagerCore.onNetworkOrPolicyChanged()
-            TorrentEngineManager.onNetworkOrPolicyChanged()
             Toast.makeText(context, tr("All mobile data limits turned off"), Toast.LENGTH_SHORT).show()
         },
         downloadDirectory = downloadDirectory,
@@ -273,7 +242,6 @@ internal fun SettingsTab(
         proxyPassword = proxyPassword,
         onSaveProxyConfig = { type, host, port, user, pass ->
             UserPreferencesManager.setProxyConfig(type, host, port, user, pass)
-            TorrentEngineManager.applyEngineSettings()
             Toast.makeText(
                 context,
                 if (type == ProxyType.DIRECT) tr("Direct connection enabled") else tr("{0} proxy saved", type.displayName),
@@ -297,75 +265,6 @@ internal fun SettingsTab(
                 if (key.isBlank()) tr("AllDebrid key cleared") else tr("AllDebrid key saved"),
                 Toast.LENGTH_SHORT
             ).show()
-        },
-        torrentMaxDownloadKbps = torrentMaxDownloadKbps,
-        torrentMaxUploadKbps = torrentMaxUploadKbps,
-        torrentStopSeedingAtRatioOne = torrentStopSeedingAtRatioOne,
-        torrentStopSeedingOnMobileData = torrentStopSeedingOnMobileData,
-        torrentEnableDht = torrentEnableDht,
-        torrentEnablePex = torrentEnablePex,
-        torrentEnableLsd = torrentEnableLsd,
-        torrentPeerCountries = torrentPeerCountries,
-        torrentEncryptionMode = torrentEncryptionMode,
-        torrentDefaultSequential = torrentDefaultSequential,
-        onTorrentMaxDownloadKbpsChange = { kbps ->
-            UserPreferencesManager.setTorrentMaxDownloadKbps(kbps)
-            TorrentEngineManager.applyEngineSettings()
-        },
-        onTorrentMaxUploadKbpsChange = { kbps ->
-            UserPreferencesManager.setTorrentMaxUploadKbps(kbps)
-            TorrentEngineManager.applyEngineSettings()
-        },
-        onTorrentStopSeedingAtRatioOneChange = { enabled ->
-            UserPreferencesManager.setTorrentStopSeedingAtRatioOne(enabled)
-            TorrentEngineManager.onNetworkOrPolicyChanged()
-        },
-        onTorrentStopSeedingOnMobileDataChange = { enabled ->
-            UserPreferencesManager.setTorrentStopSeedingOnMobileData(enabled)
-            TorrentEngineManager.onNetworkOrPolicyChanged()
-        },
-        onTorrentEnableDhtChange = { enabled ->
-            UserPreferencesManager.setTorrentEnableDht(enabled)
-            TorrentEngineManager.applyEngineSettings()
-        },
-        onTorrentEnablePexChange = { enabled ->
-            UserPreferencesManager.setTorrentEnablePex(enabled)
-            TorrentEngineManager.applyEngineSettings()
-        },
-        onTorrentEnableLsdChange = { enabled ->
-            UserPreferencesManager.setTorrentEnableLsd(enabled)
-            TorrentEngineManager.applyEngineSettings()
-        },
-        onTorrentPeerCountriesChange = { enabled ->
-            UserPreferencesManager.setTorrentPeerCountries(enabled)
-        },
-        onTorrentEncryptionModeChange = { mode ->
-            UserPreferencesManager.setTorrentEncryptionMode(mode)
-            TorrentEngineManager.applyEngineSettings()
-        },
-        onTorrentDefaultSequentialChange = { enabled ->
-            UserPreferencesManager.setTorrentDefaultSequential(enabled)
-        },
-        torrentAutoExportToPublicDownloads = torrentAutoExportToPublicDownloads,
-        torrentAutoInjectPublicTrackers = torrentAutoInjectPublicTrackers,
-        torrentPublicTrackerCount = torrentPublicTrackers.size,
-        torrentTrackersUpdatedAtMs = torrentTrackersUpdatedAtMs,
-        torrentDhtNodeCount = torrentDhtNodeCount,
-        torrentHasSavedDhtState = torrentHasSavedDhtState,
-        onTorrentAutoExportChange = { enabled ->
-            UserPreferencesManager.setTorrentAutoExportToPublicDownloads(enabled)
-        },
-        onTorrentAutoInjectTrackersChange = { enabled ->
-            UserPreferencesManager.setTorrentAutoInjectPublicTrackers(enabled)
-        },
-        onUpdatePublicTrackers = {
-            TorrentEngineManager.refreshPublicTrackersList()
-        },
-        onSaveDhtStateNow = {
-            TorrentEngineManager.saveDhtSessionState()
-        },
-        onClearDhtState = {
-            TorrentEngineManager.clearDhtSessionState()
         },
         autoCheckAppUpdates = autoCheckAppUpdates,
         onAutoCheckAppUpdatesChange = { enabled ->

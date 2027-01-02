@@ -46,7 +46,7 @@ object MdmFileUtils {
         "PB PBF PDF PICKLE PK3 PK4 PKG PKL PLJ PLY POTX PPS PPSX PPT PPTX PSB PSD PT PTH QCOW QCOW2 " +
         "QT R0* R1* R2* R3* R4* R5* R6* R7* R8* R9* RA RAF RAR RDS RM RMVB RPM RTF RUN RVZ RW2 " +
         "SAFETENSORS SEA SF2 SFZ SHP SIT SITX SKETCH SKP SLDASM SLDPRT SNAP SQLITE SQLITE3 STEP STL " +
-        "STP TAR TBZ TBZ2 TFLITE TGA TGZ TIF TIFF TLZ TORRENT TTA TTC TTF TXZ TZST UNITYPACKAGE USD " +
+        "STP TAR TBZ TBZ2 TFLITE TGA TGZ TIF TIFF TLZ TTA TTC TTF TXZ TZST UNITYPACKAGE USD " +
         "USDA USDC USDZ VDB VDI VHD VHDX VMDK VOB VPK VSIX WAV WBFS WEBM WHL WIM WMA WMV WRL WTV WUA " +
         "WV X3D XAPK XCF XCI XLS XLSB XLSM XLSX XZ Z Z0* ZIP ZIPX ZPR ZST ZTL"
 
@@ -317,7 +317,6 @@ object MdmFileUtils {
             "ods" -> "application/vnd.oasis.opendocument.spreadsheet"
             "odp" -> "application/vnd.oasis.opendocument.presentation"
             "rtf" -> "application/rtf"
-            "torrent" -> "application/x-bittorrent"
             "ttf", "ttc" -> "font/ttf"
             "otf" -> "font/otf"
             "psd", "psb" -> "image/vnd.adobe.photoshop"

@@ -21,7 +21,7 @@ internal object PageCheck {
     private val neverPages = setOf(
         "pdf", "epub", "docx", "xlsx", "pptx", "zip", "rar", "7z", "gz", "tgz", "xz", "bz2", "tar", "iso", "img", "apk", "apks", "xapk", "apkm",
         "exe", "msi", "dmg", "deb", "rpm", "jar", "mp4", "mkv", "webm", "avi", "mov", "m4v", "mp3", "m4a", "flac", "ogg", "opus", "wav", "aac",
-        "jpg", "jpeg", "png", "gif", "webp", "torrent"
+        "jpg", "jpeg", "png", "gif", "webp"
     )
     private val fileStarts = listOf("%PDF-", "{\\rtf", "WEBVTT", "#EXTM3U", "#!/")
     private val pageStarts = listOf("<!doctype html", "<html", "<head", "<body", "<script")

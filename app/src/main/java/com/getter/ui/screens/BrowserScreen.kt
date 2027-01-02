@@ -223,13 +223,11 @@ import com.getter.media.DecodedPlaylists
 import com.getter.media.MediaDownloadMode
 import com.getter.media.MediaPreferences
 import com.getter.media.MediaSniffer
-import com.getter.search.added.SourceChecker
 import com.getter.ui.browser.BrowserDownload
 import com.getter.ui.browser.GrabButton
 import com.getter.ui.browser.PageGrabber
 import com.getter.ui.browser.HeldPageCard
 import com.getter.ui.browser.NotePageOnScreen
-import com.getter.ui.browser.AddToSearchHelp
 import com.getter.ui.browser.BlockedOpenKind
 import com.getter.ui.browser.BlockedOpenNotice
 import com.getter.ui.browser.BlockedOpenPill
@@ -350,19 +348,11 @@ fun BrowserScreen(
     refreshTargetTask: DownloadTask? = null,
     onCancelRefreshMode: () -> Unit = {},
     onRedirectToBatchDownload: ((files: Map<String, String?>, isIncognito: Boolean, pageUrl: String) -> Unit)? = null,
-    onOpenTorrentSource: (
-        source: String,
-        cookies: String,
-        userAgent: String
-    ) -> Unit = { _, _, _ -> },
     onStartDownload: (BrowserDownload) -> Unit = {},
     // Looks for videos on the page behind a link.
     onFindVideo: (BrowserDownload) -> Unit = {},
     // True while a page video is fullscreen, so the app shell can hide its own navigation.
     onFullscreenChanged: (Boolean) -> Unit = {},
-    // A site's file is open that Search can use.
-    /** Gets the page of a site's file, or null to show the list of sites. */
-    onAddToSearch: (String?) -> Unit = {},
     // Slides the browser's bars away while scrolling down a page, together with the app's own tabs below them.
     bars: SlidingBars = rememberSlidingBars()
 ) {
@@ -1747,23 +1737,6 @@ fun BrowserScreen(
                         ?: childTabOrigins[tab.id].orEmpty()
                     val pageHost = parseHostName(pageOriginUrl)
 
-                    if (com.getter.torrent.TorrentFileHelper.isMagnetUri(targetUrl) ||
-                        com.getter.torrent.TorrentFileHelper.isTorrentUrl(targetUrl)
-                    ) {
-                        val cookieStr = tabCookieManager.getCookie(targetUrl).orEmpty()
-                        val ua = view?.settings?.userAgentString ?: defaultMobileUa
-                        onOpenTorrentSource(targetUrl, cookieStr, ua)
-                        if ((rawViewUrl.isBlank() || rawViewUrl == "about:blank") &&
-                            tabManager.tabs.value.size > 1
-                        ) {
-                            clearChildTabMetadata(tab.id)
-                            savedWebViewBundles.remove(tab.id)
-                            destroyWebViewSafely(webViewPool.remove(tab.id))
-                            tabManager.closeTab(tab.id)
-                        }
-                        return true
-                    }
-
                     if (isExternalAppScheme(targetUrl)) {
                         handleExternalAppLink(view, tab.id, targetUrl, pageOriginUrl, request?.hasGesture() == true)
                         return true
@@ -2707,15 +2680,6 @@ fun BrowserScreen(
                     val originReferer = currentViewUrl.takeIf { it.startsWith("http", ignoreCase = true) }
                         ?: liveTab?.url?.takeIf { it.startsWith("http", ignoreCase = true) }
                         ?: childTabOrigins[tab.id].orEmpty()
-                    val isTorrentDownload = com.getter.torrent.TorrentFileHelper.isMagnetUri(url) ||
-                        com.getter.torrent.TorrentFileHelper.isTorrentUrl(url) ||
-                        resolvedMime.equals("application/x-bittorrent", ignoreCase = true) ||
-                        fileName.endsWith(".torrent", ignoreCase = true)
-                    if (isTorrentDownload) {
-                        onOpenTorrentSource(url, cookieStr, ua)
-                    } else {
-                        onStartDownload(BrowserDownload(url, fileName, cookieStr, ua, originReferer, tab.isIncognito, gotFile = true))
-                    }
                     if ((currentViewUrl.isBlank() || currentViewUrl == "about:blank") &&
                         tabManager.tabs.value.size > 1
                     ) {
@@ -4090,17 +4054,6 @@ fun BrowserScreen(
                 }
             }
 
-            AddToSearchHelp(
-                url = activeTab.url,
-                visible = isVisible && !showTabSwitcher && customFullscreenView == null && activeTabError.isNullOrBlank() && !isPageHeld,
-                onAdd = { onAddToSearch(activeTab.url) },
-                onShowList = { onAddToSearch(null) },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .then(with(bars) { Modifier.abovePageEnd() })
-                    .padding(16.dp)
-            )
-
             val currentBlockedNotice = blockedOpenNotice
             LaunchedEffect(currentBlockedNotice?.id) {
                 val shownId = currentBlockedNotice?.id ?: return@LaunchedEffect
@@ -4119,7 +4072,7 @@ fun BrowserScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .then(with(bars) { Modifier.abovePageEnd() })
-                    .padding(start = 16.dp, end = 16.dp, bottom = if (SourceChecker.isSiteFileLink(activeTab.url)) 76.dp else 16.dp)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
             )
 
             customFullscreenView?.let { fsView ->

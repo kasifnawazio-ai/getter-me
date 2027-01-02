@@ -85,8 +85,8 @@ android {
         applicationId = "com.getter.me"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.1.0-me.1"
+        versionCode = 16
+        versionName = "1.1.0-me.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updateManifestUrl\"")
@@ -216,14 +216,7 @@ dependencies {
 
     implementation(libs.androidx.webkit)
 
-    // Read the site files and pages of sources people add to Search.
-    implementation(libs.jsoup)
-    implementation(libs.snakeyaml.engine)
 
-    implementation(libs.libtorrent4j)
-    implementation(libs.libtorrent4j.android.arm64)
-    implementation(libs.libtorrent4j.android.arm)
-    implementation(libs.libtorrent4j.android.x64)
 
     implementation(libs.youtubedl.android)
     implementation(libs.youtubedl.android.ffmpeg)

@@ -92,21 +92,6 @@ enum class PopupBlockMode {
     }
 }
 
-enum class TorrentEncryptionMode(private val displayNameSource: String, private val subtitleSource: String) {
-    PREFERRED("Preferred", "Encrypt when supported, fallback allowed"),
-    FORCED("Forced", "Require encrypted peer connections only"),
-    DISABLED("Disabled", "Plain BitTorrent protocol");
-
-    val displayName: String get() = tr(displayNameSource)
-    val subtitle: String get() = tr(subtitleSource)
-
-    companion object {
-        fun fromName(raw: String?): TorrentEncryptionMode {
-            return entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: PREFERRED
-        }
-    }
-}
-
 object UserPreferencesManager {
     internal const val PREFS_NAME = "getter_user_prefs"
     internal const val KEY_DELETE_ACTION = "pref_delete_action_v1"
@@ -179,43 +164,13 @@ object UserPreferencesManager {
     internal const val KEY_DATA_UNRESTRICTED_CONFIRMED = "pref_data_unrestricted_confirmed_v1"
     internal const val KEY_RESUME_INTERRUPTED_TRANSFERS = "pref_resume_interrupted_transfers_v1"
     internal const val KEY_OEM_BACKGROUND_ACK = "pref_oem_background_ack_v1"
-
-    internal const val KEY_TORRENT_MAX_DL_KBPS = "pref_torrent_max_dl_kbps_v1"
-    internal const val KEY_TORRENT_MAX_UL_KBPS = "pref_torrent_max_ul_kbps_v1"
-    internal const val KEY_TORRENT_STOP_AT_RATIO_ONE = "pref_torrent_stop_at_ratio_one_v1"
-    internal const val KEY_TORRENT_STOP_SEED_ON_MOBILE = "pref_torrent_stop_seed_mobile_v1"
-    internal const val KEY_TORRENT_ENABLE_DHT = "pref_torrent_enable_dht_v1"
-    internal const val KEY_TORRENT_ENABLE_PEX = "pref_torrent_enable_pex_v1"
-    internal const val KEY_TORRENT_ENABLE_LSD = "pref_torrent_enable_lsd_v1"
-    internal const val KEY_TORRENT_PEER_COUNTRIES = "pref_torrent_peer_countries_v1"
-    internal const val KEY_TORRENT_ENCRYPTION_MODE = "pref_torrent_encryption_mode_v1"
-    internal const val KEY_TORRENT_DEFAULT_SEQUENTIAL = "pref_torrent_default_sequential_v1"
-    internal const val KEY_TORRENT_AUTO_EXPORT_PUBLIC = "pref_torrent_auto_export_public_v2"
-    internal const val KEY_TORRENT_AUTO_INJECT_TRACKERS = "pref_torrent_auto_inject_trackers_v2"
-    internal const val KEY_TORRENT_PUBLIC_TRACKERS_LIST = "pref_torrent_public_trackers_list_v2"
-    internal const val KEY_TORRENT_TRACKERS_UPDATED_AT = "pref_torrent_trackers_updated_at_v2"
-    internal const val KEY_TORRENT_SORT_OPTION = "pref_torrent_sort_option_v2"
-    internal const val KEY_TORRENT_SORT_ASCENDING = "pref_torrent_sort_ascending_v2"
-    internal const val KEY_TORRENT_VLC_TIP_DISMISSED = "pref_torrent_vlc_tip_dismissed_v1"
+    internal const val KEY_MEDIA_VLC_TIP_DISMISSED = "pref_media_vlc_tip_dismissed_v1"
 
     internal const val KEY_AUTO_CHECK_APP_UPDATES = "pref_auto_check_app_updates_v1"
     internal const val KEY_LAST_APP_UPDATE_CHECK_MS = "pref_last_app_update_check_ms_v1"
     internal const val KEY_SKIPPED_UPDATE_VERSION_CODE = "pref_skipped_update_version_code_v1"
 
     internal const val KEY_BACKGROUND_ONBOARDING_SHOWN = "pref_background_onboarding_shown_v1"
-
-    val DEFAULT_PUBLIC_TRACKERS: List<String> = listOf(
-        "udp://tracker.opentrackr.org:1337/announce",
-        "udp://open.stealth.si:80/announce",
-        "udp://tracker.torrent.eu.org:451/announce",
-        "udp://exodus.desync.com:6969/announce",
-        "udp://tracker.openbittorrent.com:6969/announce",
-        "udp://open.demonii.com:1337/announce",
-        "udp://explodie.org:6969/announce",
-        "udp://tracker.dler.org:6969/announce",
-        "udp://opentracker.io:6969/announce",
-        "https://tracker.tamersunion.org:443/announce"
-    )
 
     val DEFAULT_TRUSTED_CLOUD_HOSTS: Set<String> = setOf(
         "drive.google.com",
@@ -436,57 +391,8 @@ object UserPreferencesManager {
      */
     val oemBackgroundAck: StateFlow<String> = _oemBackgroundAck.asStateFlow()
 
-    private val _torrentMaxDownloadKbps = MutableStateFlow(0)
-    val torrentMaxDownloadKbps: StateFlow<Int> = _torrentMaxDownloadKbps.asStateFlow()
-
-    private val _torrentMaxUploadKbps = MutableStateFlow(0)
-    val torrentMaxUploadKbps: StateFlow<Int> = _torrentMaxUploadKbps.asStateFlow()
-
-    private val _torrentStopSeedingAtRatioOne = MutableStateFlow(true)
-    val torrentStopSeedingAtRatioOne: StateFlow<Boolean> = _torrentStopSeedingAtRatioOne.asStateFlow()
-
-    private val _torrentStopSeedingOnMobileData = MutableStateFlow(true)
-    val torrentStopSeedingOnMobileData: StateFlow<Boolean> = _torrentStopSeedingOnMobileData.asStateFlow()
-
-    private val _torrentEnableDht = MutableStateFlow(true)
-    val torrentEnableDht: StateFlow<Boolean> = _torrentEnableDht.asStateFlow()
-
-    private val _torrentEnablePex = MutableStateFlow(true)
-    val torrentEnablePex: StateFlow<Boolean> = _torrentEnablePex.asStateFlow()
-
-    private val _torrentEnableLsd = MutableStateFlow(true)
-    val torrentEnableLsd: StateFlow<Boolean> = _torrentEnableLsd.asStateFlow()
-
-    /** Off by default: looking up countries sends peer addresses to an outside service. */
-    private val _torrentPeerCountries = MutableStateFlow(false)
-    val torrentPeerCountries: StateFlow<Boolean> = _torrentPeerCountries.asStateFlow()
-
-    private val _torrentEncryptionMode = MutableStateFlow(TorrentEncryptionMode.PREFERRED)
-    val torrentEncryptionMode: StateFlow<TorrentEncryptionMode> = _torrentEncryptionMode.asStateFlow()
-
-    private val _torrentDefaultSequential = MutableStateFlow(false)
-    val torrentDefaultSequential: StateFlow<Boolean> = _torrentDefaultSequential.asStateFlow()
-
-    private val _torrentAutoExportToPublicDownloads = MutableStateFlow(true)
-    val torrentAutoExportToPublicDownloads: StateFlow<Boolean> = _torrentAutoExportToPublicDownloads.asStateFlow()
-
-    private val _torrentAutoInjectPublicTrackers = MutableStateFlow(true)
-    val torrentAutoInjectPublicTrackers: StateFlow<Boolean> = _torrentAutoInjectPublicTrackers.asStateFlow()
-
-    private val _torrentPublicTrackers = MutableStateFlow(DEFAULT_PUBLIC_TRACKERS)
-    val torrentPublicTrackers: StateFlow<List<String>> = _torrentPublicTrackers.asStateFlow()
-
-    private val _torrentTrackersUpdatedAtMs = MutableStateFlow(0L)
-    val torrentTrackersUpdatedAtMs: StateFlow<Long> = _torrentTrackersUpdatedAtMs.asStateFlow()
-
-    private val _torrentSortOption = MutableStateFlow("DATE_ADDED")
-    val torrentSortOption: StateFlow<String> = _torrentSortOption.asStateFlow()
-
-    private val _torrentSortAscending = MutableStateFlow(false)
-    val torrentSortAscending: StateFlow<Boolean> = _torrentSortAscending.asStateFlow()
-
-    private val _torrentVlcTipDismissed = MutableStateFlow(false)
-    val torrentVlcTipDismissed: StateFlow<Boolean> = _torrentVlcTipDismissed.asStateFlow()
+    private val _mediaVlcTipDismissed = MutableStateFlow(false)
+    val mediaVlcTipDismissed: StateFlow<Boolean> = _mediaVlcTipDismissed.asStateFlow()
 
     private val _autoCheckAppUpdates = MutableStateFlow(true)
     val autoCheckAppUpdates: StateFlow<Boolean> = _autoCheckAppUpdates.asStateFlow()
@@ -622,34 +528,7 @@ object UserPreferencesManager {
             _resumeInterruptedTransfers.value = shared.getBoolean(KEY_RESUME_INTERRUPTED_TRANSFERS, true)
             _oemBackgroundAck.value = shared.getString(KEY_OEM_BACKGROUND_ACK, "").orEmpty()
 
-            _torrentMaxDownloadKbps.value = shared.getInt(KEY_TORRENT_MAX_DL_KBPS, 0).coerceAtLeast(0)
-            _torrentMaxUploadKbps.value = shared.getInt(KEY_TORRENT_MAX_UL_KBPS, 0).coerceAtLeast(0)
-            _torrentStopSeedingAtRatioOne.value = shared.getBoolean(KEY_TORRENT_STOP_AT_RATIO_ONE, true)
-            _torrentStopSeedingOnMobileData.value = shared.getBoolean(KEY_TORRENT_STOP_SEED_ON_MOBILE, true)
-            _torrentEnableDht.value = shared.getBoolean(KEY_TORRENT_ENABLE_DHT, true)
-            _torrentEnablePex.value = shared.getBoolean(KEY_TORRENT_ENABLE_PEX, true)
-            _torrentEnableLsd.value = shared.getBoolean(KEY_TORRENT_ENABLE_LSD, true)
-            _torrentPeerCountries.value = shared.getBoolean(KEY_TORRENT_PEER_COUNTRIES, false)
-            _torrentEncryptionMode.value = TorrentEncryptionMode.fromName(
-                shared.getString(KEY_TORRENT_ENCRYPTION_MODE, TorrentEncryptionMode.PREFERRED.name)
-            )
-            _torrentDefaultSequential.value = shared.getBoolean(KEY_TORRENT_DEFAULT_SEQUENTIAL, false)
-            _torrentAutoExportToPublicDownloads.value = shared.getBoolean(KEY_TORRENT_AUTO_EXPORT_PUBLIC, true)
-            _torrentAutoInjectPublicTrackers.value = shared.getBoolean(KEY_TORRENT_AUTO_INJECT_TRACKERS, true)
-            val savedTrackersRaw = shared.getString(KEY_TORRENT_PUBLIC_TRACKERS_LIST, null)
-            _torrentPublicTrackers.value = savedTrackersRaw
-                ?.lineSequence()
-                ?.map { it.trim() }
-                ?.filter { it.isNotBlank() }
-                ?.distinct()
-                ?.toList()
-                ?.takeIf { it.isNotEmpty() }
-                ?: DEFAULT_PUBLIC_TRACKERS
-            _torrentTrackersUpdatedAtMs.value = shared.getLong(KEY_TORRENT_TRACKERS_UPDATED_AT, 0L)
-            _torrentSortOption.value = shared.getString(KEY_TORRENT_SORT_OPTION, "DATE_ADDED") ?: "DATE_ADDED"
-            _torrentSortAscending.value = shared.getBoolean(KEY_TORRENT_SORT_ASCENDING, false)
-            _torrentVlcTipDismissed.value = shared.getBoolean(KEY_TORRENT_VLC_TIP_DISMISSED, false)
-
+            _mediaVlcTipDismissed.value = shared.getBoolean(KEY_MEDIA_VLC_TIP_DISMISSED, false)
             _autoCheckAppUpdates.value = shared.getBoolean(KEY_AUTO_CHECK_APP_UPDATES, true)
             _lastAppUpdateCheckAtMs.value = shared.getLong(KEY_LAST_APP_UPDATE_CHECK_MS, 0L)
             _skippedUpdateVersionCode.value = shared.getInt(KEY_SKIPPED_UPDATE_VERSION_CODE, 0)
@@ -1063,91 +942,9 @@ object UserPreferencesManager {
         prefs?.edit()?.putString(KEY_OEM_BACKGROUND_ACK, oemKey)?.apply()
     }
 
-    fun setTorrentMaxDownloadKbps(kbps: Int) {
-        val sanitized = kbps.coerceAtLeast(0)
-        _torrentMaxDownloadKbps.value = sanitized
-        prefs?.edit()?.putInt(KEY_TORRENT_MAX_DL_KBPS, sanitized)?.apply()
-    }
-
-    fun setTorrentMaxUploadKbps(kbps: Int) {
-        val sanitized = kbps.coerceAtLeast(0)
-        _torrentMaxUploadKbps.value = sanitized
-        prefs?.edit()?.putInt(KEY_TORRENT_MAX_UL_KBPS, sanitized)?.apply()
-    }
-
-    fun setTorrentStopSeedingAtRatioOne(enabled: Boolean) {
-        _torrentStopSeedingAtRatioOne.value = enabled
-        prefs?.edit()?.putBoolean(KEY_TORRENT_STOP_AT_RATIO_ONE, enabled)?.apply()
-    }
-
-    fun setTorrentStopSeedingOnMobileData(enabled: Boolean) {
-        _torrentStopSeedingOnMobileData.value = enabled
-        prefs?.edit()?.putBoolean(KEY_TORRENT_STOP_SEED_ON_MOBILE, enabled)?.apply()
-    }
-
-    fun setTorrentEnableDht(enabled: Boolean) {
-        _torrentEnableDht.value = enabled
-        prefs?.edit()?.putBoolean(KEY_TORRENT_ENABLE_DHT, enabled)?.apply()
-    }
-
-    fun setTorrentEnablePex(enabled: Boolean) {
-        _torrentEnablePex.value = enabled
-        prefs?.edit()?.putBoolean(KEY_TORRENT_ENABLE_PEX, enabled)?.apply()
-    }
-
-    fun setTorrentEnableLsd(enabled: Boolean) {
-        _torrentEnableLsd.value = enabled
-        prefs?.edit()?.putBoolean(KEY_TORRENT_ENABLE_LSD, enabled)?.apply()
-    }
-
-    fun setTorrentPeerCountries(enabled: Boolean) {
-        _torrentPeerCountries.value = enabled
-        prefs?.edit()?.putBoolean(KEY_TORRENT_PEER_COUNTRIES, enabled)?.apply()
-    }
-
-    fun setTorrentEncryptionMode(mode: TorrentEncryptionMode) {
-        _torrentEncryptionMode.value = mode
-        prefs?.edit()?.putString(KEY_TORRENT_ENCRYPTION_MODE, mode.name)?.apply()
-    }
-
-    fun setTorrentDefaultSequential(enabled: Boolean) {
-        _torrentDefaultSequential.value = enabled
-        prefs?.edit()?.putBoolean(KEY_TORRENT_DEFAULT_SEQUENTIAL, enabled)?.apply()
-    }
-
-    fun setTorrentAutoExportToPublicDownloads(enabled: Boolean) {
-        _torrentAutoExportToPublicDownloads.value = enabled
-        prefs?.edit()?.putBoolean(KEY_TORRENT_AUTO_EXPORT_PUBLIC, enabled)?.apply()
-    }
-
-    fun setTorrentAutoInjectPublicTrackers(enabled: Boolean) {
-        _torrentAutoInjectPublicTrackers.value = enabled
-        prefs?.edit()?.putBoolean(KEY_TORRENT_AUTO_INJECT_TRACKERS, enabled)?.apply()
-    }
-
-    fun setTorrentPublicTrackers(trackers: List<String>, updatedAtMs: Long = System.currentTimeMillis()) {
-        val cleaned = trackers.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        val effective = cleaned.ifEmpty { DEFAULT_PUBLIC_TRACKERS }
-        _torrentPublicTrackers.value = effective
-        _torrentTrackersUpdatedAtMs.value = updatedAtMs
-        prefs?.edit()
-            ?.putString(KEY_TORRENT_PUBLIC_TRACKERS_LIST, effective.joinToString("\n"))
-            ?.putLong(KEY_TORRENT_TRACKERS_UPDATED_AT, updatedAtMs)
-            ?.apply()
-    }
-
-    fun setTorrentSortConfig(optionName: String, ascending: Boolean) {
-        _torrentSortOption.value = optionName
-        _torrentSortAscending.value = ascending
-        prefs?.edit()
-            ?.putString(KEY_TORRENT_SORT_OPTION, optionName)
-            ?.putBoolean(KEY_TORRENT_SORT_ASCENDING, ascending)
-            ?.apply()
-    }
-
-    fun setTorrentVlcTipDismissed(dismissed: Boolean) {
-        _torrentVlcTipDismissed.value = dismissed
-        prefs?.edit()?.putBoolean(KEY_TORRENT_VLC_TIP_DISMISSED, dismissed)?.apply()
+    fun setMediaVlcTipDismissed(dismissed: Boolean) {
+        _mediaVlcTipDismissed.value = dismissed
+        prefs?.edit()?.putBoolean(KEY_MEDIA_VLC_TIP_DISMISSED, dismissed)?.apply()
     }
 
     fun setAutoCheckAppUpdates(enabled: Boolean) {

@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.getter.core.tr
 
 /**
- * Size preset for download and torrent cards.
+ * Size preset for download cards.
  *
  * A card is drawn at [scale] by giving its content a scaled [Density], so text, icons,
  * thumbnails, spacing and touch targets all grow or shrink together and keep the layout

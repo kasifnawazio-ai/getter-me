@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,7 +26,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -48,12 +46,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import com.getter.core.MdmFileUtils
 import com.getter.core.UserPreferencesManager
 import com.getter.core.tr
-import com.getter.core.trDynamic
-import com.getter.torrent.TorrentFileHelper
-import com.getter.torrent.TorrentStreamBufferingState
 
 const val VLC_PACKAGE_NAME = "org.videolan.vlc"
 
@@ -65,11 +59,12 @@ private fun isVlcPlayerInstalled(context: android.content.Context): Boolean {
     }.getOrDefault(false)
 }
 
+/** Player choice shown when a partially downloaded video is opened for live playback. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TorrentVlcStreamingTipDialog(
+fun MediaVlcStreamingTipDialog(
     fileName: String,
-    recommendationText: String = tr("For the smoothest playback and seeking while streaming torrents live, we recommend VLC Media Player."),
+    recommendationText: String = tr("For the smoothest live playback and seeking while downloading videos, we recommend VLC Media Player."),
     onDismiss: () -> Unit,
     onStreamWithVlc: (dontShowAgain: Boolean) -> Unit,
     onContinueDefault: (dontShowAgain: Boolean) -> Unit
@@ -81,9 +76,7 @@ fun TorrentVlcStreamingTipDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier
-            .fillMaxWidth(0.92f)
-            .widthIn(max = 480.dp),
+        modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 480.dp),
         icon = {
             Surface(
                 shape = CircleShape,
@@ -110,9 +103,7 @@ fun TorrentVlcStreamingTipDialog(
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             ) {
                 Text(
                     text = recommendationText,
@@ -173,7 +164,7 @@ fun TorrentVlcStreamingTipDialog(
                 } else {
                     OutlinedButton(
                         onClick = {
-                            if (dontShowAgain) UserPreferencesManager.setTorrentVlcTipDismissed(true)
+                            if (dontShowAgain) UserPreferencesManager.setMediaVlcTipDismissed(true)
                             onDismiss()
                             val marketIntent = Intent(
                                 Intent.ACTION_VIEW,
@@ -200,93 +191,5 @@ fun TorrentVlcStreamingTipDialog(
             }
         },
         dismissButton = null
-    )
-}
-
-@Composable
-fun TorrentStreamBufferingDialog(
-    state: TorrentStreamBufferingState,
-    onOpenAnyway: () -> Unit,
-    onCancel: () -> Unit
-) {
-    val progress = if (state.totalBootstrapBytes > 0L) {
-        (state.downloadedBootstrapBytes.toFloat() / state.totalBootstrapBytes.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = false),
-        icon = {
-            Icon(
-                imageVector = Icons.Filled.LiveTv,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        },
-        title = {
-            Text(
-                text = tr("Preparing Smooth Stream"),
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = state.fileName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = trDynamic(state.statusText),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${MdmFileUtils.formatByteCount(state.downloadedBootstrapBytes)} / ${MdmFileUtils.formatByteCount(state.totalBootstrapBytes)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "${TorrentFileHelper.formatSpeed(state.downloadSpeedBps)} · S:${state.connectedSeeds} P:${state.connectedPeers}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Text(
-                    text = tr("VLC will open automatically as soon as the video header and seek index finish."),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onOpenAnyway) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(tr("Open VLC Now"), maxLines = 1, softWrap = false)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel) {
-                Text(tr("Cancel"), maxLines = 1, softWrap = false)
-            }
-        }
     )
 }

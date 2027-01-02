@@ -4,12 +4,16 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.getter.media.MediaDownloadMode
-import com.getter.torrent.TorrentFileHelper
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val STREAMABLE_MEDIA_EXTENSIONS = setOf(
+    "mp4", "m4v", "mkv", "webm", "mov", "avi", "mpg", "mpeg",
+    "mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma"
+)
 
 internal data class StreamPlayheadHint(val byteOffset: Long, val updatedAtMs: Long)
 
@@ -29,7 +33,7 @@ fun DownloadManagerCore.isStreamableMediaTask(task: DownloadTask): Boolean {
     if (task.downloadMode == MediaDownloadMode.HTTP && clipOf(task) != null) return false
     return task.category == DownloadCategory.VIDEO ||
         task.category == DownloadCategory.MUSIC ||
-        TorrentFileHelper.isPlayableMediaName(task.title)
+        task.title.substringAfterLast('.', "").lowercase() in STREAMABLE_MEDIA_EXTENSIONS
 }
 
 fun DownloadManagerCore.reportStreamPlayhead(taskId: String, trackType: String, byteOffset: Long) {

@@ -39,8 +39,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Pause
@@ -54,7 +52,6 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -90,7 +87,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.getter.BuildConfig
 import com.getter.core.AppUpdateState
 import com.getter.core.DeleteActionPreference
@@ -98,10 +94,8 @@ import com.getter.core.DnsProvider
 import com.getter.core.I18n
 import com.getter.core.ProxyType
 import com.getter.core.SystemFileIntegration
-import com.getter.core.TorrentEncryptionMode
 import com.getter.core.UserPreferencesManager
 import com.getter.core.tr
-import com.getter.search.added.AddedSources
 import com.getter.service.DownloadForegroundService
 import com.getter.ui.components.AboutUpdatesSettingsCard
 import com.getter.ui.components.AppIconPicker
@@ -118,9 +112,6 @@ import com.getter.ui.components.PowerNetworkSettingsContent
 import com.getter.ui.components.CategoryFoldersRow
 import com.getter.ui.components.SaveLocationSelectorRow
 import com.getter.ui.components.SettingsTopSupportCard
-import com.getter.ui.components.TorrentSettingsCard
-import com.getter.ui.search.SourcesList
-import com.getter.ui.search.SourcesModel
 import com.getter.ui.theme.AppFontFamily
 import com.getter.ui.theme.TransferCardSize
 import com.getter.ui.theme.fontFamilyForChoice
@@ -215,37 +206,6 @@ internal fun SettingsScreen(
     allDebridApiKey: String,
     onSaveRealDebridKey: (String) -> Unit,
     onSaveAllDebridKey: (String) -> Unit,
-    torrentMaxDownloadKbps: Int,
-    torrentMaxUploadKbps: Int,
-    torrentStopSeedingAtRatioOne: Boolean,
-    torrentStopSeedingOnMobileData: Boolean,
-    torrentEnableDht: Boolean,
-    torrentEnablePex: Boolean,
-    torrentEnableLsd: Boolean,
-    torrentPeerCountries: Boolean,
-    torrentEncryptionMode: TorrentEncryptionMode,
-    torrentDefaultSequential: Boolean,
-    onTorrentMaxDownloadKbpsChange: (Int) -> Unit,
-    onTorrentMaxUploadKbpsChange: (Int) -> Unit,
-    onTorrentStopSeedingAtRatioOneChange: (Boolean) -> Unit,
-    onTorrentStopSeedingOnMobileDataChange: (Boolean) -> Unit,
-    onTorrentEnableDhtChange: (Boolean) -> Unit,
-    onTorrentEnablePexChange: (Boolean) -> Unit,
-    onTorrentEnableLsdChange: (Boolean) -> Unit,
-    onTorrentPeerCountriesChange: (Boolean) -> Unit,
-    onTorrentEncryptionModeChange: (TorrentEncryptionMode) -> Unit,
-    onTorrentDefaultSequentialChange: (Boolean) -> Unit,
-    torrentAutoExportToPublicDownloads: Boolean,
-    torrentAutoInjectPublicTrackers: Boolean,
-    torrentPublicTrackerCount: Int,
-    torrentTrackersUpdatedAtMs: Long,
-    torrentDhtNodeCount: Long,
-    torrentHasSavedDhtState: Boolean,
-    onTorrentAutoExportChange: (Boolean) -> Unit,
-    onTorrentAutoInjectTrackersChange: (Boolean) -> Unit,
-    onUpdatePublicTrackers: suspend () -> Result<Int>,
-    onSaveDhtStateNow: () -> Unit,
-    onClearDhtState: () -> Unit,
     autoCheckAppUpdates: Boolean,
     onAutoCheckAppUpdatesChange: (Boolean) -> Unit,
     appUpdateState: AppUpdateState,
@@ -294,8 +254,6 @@ internal fun SettingsScreen(
         "storage" -> tr("Storage")
         "backup" -> tr("Backup & Restore")
         "media" -> tr("Media Downloads")
-        "torrents" -> tr("Torrents")
-        "search_sources" -> tr("Search Sources")
         "logins" -> tr("Website Logins")
         "advanced" -> tr("Network, Schedule & Advanced")
         "about_updates" -> tr("About & App Updates")
@@ -360,19 +318,6 @@ internal fun SettingsScreen(
             if (autoResumeOnReconnect) add(tr("Auto-resume on"))
             if (!isBatteryUnrestricted) add(tr("Battery restricted"))
             if (oemNeedsAttention) add(tr("Check {0}", tr(oemGuide.title)))
-        }.joinToString(" · ")
-    }
-
-    val torrentsSummary = remember(
-        torrentEnableDht,
-        torrentStopSeedingAtRatioOne,
-        torrentStopSeedingOnMobileData,
-        torrentDefaultSequential
-    ) {
-        buildList {
-            add(if (torrentEnableDht) tr("DHT on") else tr("DHT off"))
-            if (torrentStopSeedingAtRatioOne) add(tr("Auto-stop at 1.0 ratio"))
-            if (torrentDefaultSequential) add(tr("Sequential"))
         }.joinToString(" · ")
     }
 
@@ -661,7 +606,7 @@ internal fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = tr("Size of download and torrent cards"),
+                        text = tr("Size of download cards"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                     )
@@ -986,62 +931,6 @@ internal fun SettingsScreen(
                 }
             }
 
-            item(key = "sec_torrents") {
-                if (selectedSectionKey == null || selectedSectionKey == "torrents") {
-                SettingsAccordionCard(
-                    title = tr("Torrents"),
-                    subtitle = torrentsSummary,
-                    icon = Icons.Default.Hub,
-                    expanded = selectedSectionKey == "torrents",
-                    onToggle = { openSettingsSection("torrents") },
-                    showHeader = selectedSectionKey == null
-                ) {
-                    TorrentSettingsCard(
-                        maxDownloadKbps = torrentMaxDownloadKbps,
-                        maxUploadKbps = torrentMaxUploadKbps,
-                        stopSeedingAtRatioOne = torrentStopSeedingAtRatioOne,
-                        stopSeedingOnMobileData = torrentStopSeedingOnMobileData,
-                        enableDht = torrentEnableDht,
-                        enablePex = torrentEnablePex,
-                        enableLsd = torrentEnableLsd,
-                        showPeerCountries = torrentPeerCountries,
-                        encryptionMode = torrentEncryptionMode,
-                        defaultSequential = torrentDefaultSequential,
-                        onMaxDownloadKbpsChange = onTorrentMaxDownloadKbpsChange,
-                        onMaxUploadKbpsChange = onTorrentMaxUploadKbpsChange,
-                        onStopSeedingAtRatioOneChange = onTorrentStopSeedingAtRatioOneChange,
-                        onStopSeedingOnMobileDataChange = onTorrentStopSeedingOnMobileDataChange,
-                        onEnableDhtChange = onTorrentEnableDhtChange,
-                        onEnablePexChange = onTorrentEnablePexChange,
-                        onEnableLsdChange = onTorrentEnableLsdChange,
-                        onShowPeerCountriesChange = onTorrentPeerCountriesChange,
-                        onEncryptionModeChange = onTorrentEncryptionModeChange,
-                        onDefaultSequentialChange = onTorrentDefaultSequentialChange,
-                        autoExportToPublicDownloads = torrentAutoExportToPublicDownloads,
-                        autoInjectPublicTrackers = torrentAutoInjectPublicTrackers,
-                        publicTrackerCount = torrentPublicTrackerCount,
-                        trackersUpdatedAtMs = torrentTrackersUpdatedAtMs,
-                        dhtNodeCount = torrentDhtNodeCount,
-                        hasSavedDhtState = torrentHasSavedDhtState,
-                        onAutoExportToPublicDownloadsChange = onTorrentAutoExportChange,
-                        onAutoInjectPublicTrackersChange = onTorrentAutoInjectTrackersChange,
-                        onUpdatePublicTrackers = onUpdatePublicTrackers,
-                        onSaveDhtStateNow = onSaveDhtStateNow,
-                        onClearDhtState = onClearDhtState
-                    )
-                }
-            
-                }
-            }
-
-            item(key = "sec_search_sources") {
-                if (selectedSectionKey == null || selectedSectionKey == "search_sources") {
-                SearchSourcesCard(expanded = selectedSectionKey == "search_sources", onToggle = { openSettingsSection("search_sources") },
-                    showHeader = selectedSectionKey == null)
-            
-                }
-            }
-
             item(key = "sec_logins") {
                 if (selectedSectionKey == null || selectedSectionKey == "logins") {
                 SettingsAccordionCard(
@@ -1144,24 +1033,6 @@ internal fun SettingsScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SearchSourcesCard(expanded: Boolean, onToggle: () -> Unit, showHeader: Boolean) {
-    val sources: SourcesModel = viewModel()
-    val added by AddedSources.items.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { AddedSources.load(context) }
-    SettingsAccordionCard(
-        title = tr("Search Sources"),
-        subtitle = if (added.isEmpty()) tr("Add torrent sites to the Search tab") else added.joinToString(", ") { it.displayName },
-        icon = Icons.Default.Extension,
-        expanded = expanded,
-        onToggle = onToggle,
-        showHeader = showHeader
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { SourcesList(sources) }
     }
 }
 

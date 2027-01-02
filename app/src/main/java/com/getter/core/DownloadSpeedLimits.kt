@@ -19,13 +19,18 @@ fun DownloadManagerCore.effectiveGlobalSpeedLimitKbps(): Int {
     }
 }
 
+private fun shouldApplyGlobalLimitChange(currentKbps: Int, targetKbps: Int): Boolean = when {
+    currentKbps == targetKbps -> false
+    currentKbps <= 0 || targetKbps <= 0 -> true
+    targetKbps < currentKbps -> true
+    else -> (targetKbps - currentKbps) * 100 >= currentKbps * 2
+}
+
 fun DownloadManagerCore.refreshDynamicRateLimits() {
     val effectiveKbps = effectiveGlobalSpeedLimitKbps()
-    val torrentsActive = effectiveKbps > 0 &&
-        runCatching { com.getter.torrent.TorrentEngineManager.hasActiveTorrentDownloads() }.getOrDefault(false)
-    val target = BandwidthCoordinator.directLimitKbps(effectiveKbps, torrentsActive)
+    val target = effectiveKbps
     val current = globalTokenBucket.getRateKbps()
-    if (BandwidthCoordinator.shouldApplyLimit(current, target)) {
+    if (shouldApplyGlobalLimitChange(current, target)) {
         globalTokenBucket.setRateKbps(target, keepPacing = current > 0)
     }
 }
@@ -126,20 +131,6 @@ private fun DownloadManagerCore.fairShareTick(lastBytes: HashMap<String, Long>, 
     val activeIds = inputs.mapTo(HashSet()) { it.id }
     lastBytes.keys.retainAll(activeIds)
     stallDetector.retainOnly(activeIds)
-
-    val directGroup = if (inputs.isEmpty()) {
-        null
-    } else {
-        BandwidthCoordinator.Group(
-            weight = inputs.sumOf { it.weight.coerceAtLeast(1) },
-            measuredBps = inputs.sumOf { it.measuredBps },
-            ownCapBps = if (inputs.all { it.ownCapBps > 0L }) inputs.sumOf { it.ownCapBps } else 0L
-        )
-    }
-    val globalCapBps = effectiveGlobalSpeedLimitKbps().toLong() * 1024L
-    if (BandwidthCoordinator.tick(directGroup, globalCapBps)) {
-        refreshDynamicRateLimits()
-    }
 
     val shares = fairShareAllocator.allocate(inputs, hardCapacityBps = globalTokenBucket.getRateKbps().toLong() * 1024L)
     for (id in fairShareKbps.keys.toList()) {

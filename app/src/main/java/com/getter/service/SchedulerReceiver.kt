@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.SystemClock
 import android.util.Log
 import com.getter.core.DownloadManagerCore
 import com.getter.core.DownloadScheduler
@@ -18,8 +17,6 @@ import com.getter.core.refreshSchedulerState
 import com.getter.core.resumeScheduledQueueSuspend
 import com.getter.core.startScheduledTaskSuspend
 import com.getter.core.tr
-import com.getter.torrent.TorrentEngineManager
-import com.getter.torrent.startScheduledTorrentSuspend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,19 +51,15 @@ class SchedulerReceiver : BroadcastReceiver() {
         UserPreferencesManager.init(appCtx)
         com.getter.core.I18n.init(appCtx)
         DownloadManagerCore.init(appCtx)
-        TorrentEngineManager.init(appCtx)
 
         val action = intent?.action ?: return
         val pendingResult = goAsync()
-        val startedAt = SystemClock.elapsedRealtime()
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val finished = withTimeoutOrNull(WORK_BUDGET_MS) {
                     handle(appCtx, action, intent)
                     // Pause/resume calls run as jobs; wait for them so the process isn't frozen mid-write.
-                    val left = WORK_BUDGET_MS - (SystemClock.elapsedRealtime() - startedAt)
-                    if (left > 0L) TorrentEngineManager.awaitPendingOperations(left)
                     true
                 }
                 if (finished == null) Log.w(TAG, "$action did not finish within $WORK_BUDGET_MS ms")
@@ -81,21 +74,15 @@ class SchedulerReceiver : BroadcastReceiver() {
     private suspend fun handle(appCtx: Context, action: String, intent: Intent) {
         // Most handlers read the in-memory task list, which is empty until the database has been read once.
         DownloadManagerCore.awaitTaskListLoaded()
-        TorrentEngineManager.awaitInitialized()
         val targetTaskId = intent.getStringExtra(EXTRA_TASK_ID)
             ?: intent.getStringExtra(DownloadForegroundService.EXTRA_TASK_ID)
         when (action) {
             DownloadForegroundService.ACTION_PAUSE,
             DownloadForegroundService.ACTION_CANCEL -> {
                 if (!targetTaskId.isNullOrBlank()) {
-                    if (targetTaskId.startsWith("torrent:")) {
-                        TorrentEngineManager.pauseTorrentSuspend(targetTaskId.removePrefix("torrent:"))
-                    } else {
-                        DownloadManagerCore.pauseDownloadSuspend(targetTaskId)
-                    }
+                    DownloadManagerCore.pauseDownloadSuspend(targetTaskId)
                 } else {
                     DownloadManagerCore.pauseAllActiveSuspend()
-                    TorrentEngineManager.pauseAllActiveSuspend()
                 }
             }
             ACTION_SCHEDULE_START -> {
@@ -119,11 +106,7 @@ class SchedulerReceiver : BroadcastReceiver() {
                 DownloadManagerCore.refreshSchedulerState()
             }
             ACTION_TASK_SCHEDULED_START -> {
-                if (!targetTaskId.isNullOrBlank() && targetTaskId.startsWith(TorrentEngineManager.SCHEDULE_ID_PREFIX)) {
-                    TorrentEngineManager.startScheduledTorrentSuspend(
-                        targetTaskId.removePrefix(TorrentEngineManager.SCHEDULE_ID_PREFIX)
-                    )
-                } else if (!targetTaskId.isNullOrBlank()) {
+                if (!targetTaskId.isNullOrBlank()) {
                     DownloadManagerCore.startScheduledTaskSuspend(targetTaskId)
                 } else {
                     DownloadManagerCore.checkAndStartScheduledTasksSuspend()
@@ -161,13 +144,13 @@ class SchedulerReceiver : BroadcastReceiver() {
     private suspend fun runRecoveryCheck(appCtx: Context) {
         DownloadManagerCore.awaitTaskListLoaded()
         DownloadManagerCore.checkAndStartScheduledTasksSuspend()
-        val interrupted = DownloadManagerCore.hasInterruptedWork() || TorrentEngineManager.hasInterruptedWork()
+        val interrupted = DownloadManagerCore.hasInterruptedWork()
         val httpActive = DownloadManagerCore.activeDownloads.value.any {
             it.status == DownloadStatus.DOWNLOADING ||
                 it.status == DownloadStatus.QUEUED ||
                 it.status == DownloadStatus.MERGING
         }
-        val runningWithoutService = (httpActive || TorrentEngineManager.hasAnyActiveTorrents()) &&
+        val runningWithoutService = httpActive &&
             !DownloadForegroundService.isForeground
         if (!interrupted && !runningWithoutService) return
         val started = ForegroundServiceLauncher.start(

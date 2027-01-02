@@ -2,12 +2,12 @@
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/assets/banner-small.svg" />
-  <img src="docs/assets/banner.svg" width="100%" alt="Getter. Downloads, torrents and videos in one free app." />
+  <img src="docs/assets/banner.svg" width="100%" alt="Getter. Downloads, videos and browsing in one free app." />
 </picture>
 
 <br />
 
-**A fast, free download manager for Android, with a built-in torrent client, ad-blocking browser, video downloader and search.**
+**A fast, free download manager for Android, with an ad-blocking browser and video downloader.**
 
 No ads. No tracking. No paywalls.
 
@@ -37,8 +37,6 @@ No ads. No tracking. No paywalls.
 
 <img src="docs/screenshots/1-connections.webp" width="49%" alt="Nerd Mode showing one download split into 32 connections, each with its own progress bar." />
 <img src="docs/screenshots/2-video.webp" width="49%" alt="Video found on a web page, with a choice of qualities from 1080p60 to 480p." />
-<img src="docs/screenshots/3-search.webp" width="49%" alt="Search box with apps, books, videos, music, pictures and torrents." />
-<img src="docs/screenshots/4-torrents.webp" width="49%" alt="Two torrents downloading, each with a Stream Now button." />
 <img src="docs/screenshots/5-resume.webp" width="49%" alt="A download at 76 percent, with pause, resume and Stream Now." />
 <img src="docs/screenshots/6-shield.webp" width="49%" alt="Ad and Popup Shield with 37 trackers blocked and a filter list of 241,830 domains." />
 <img src="docs/screenshots/7-debrid.webp" width="49%" alt="Debrid settings with a field for the Real-Debrid key." />
@@ -62,18 +60,7 @@ No ads. No tracking. No paywalls.
 **Debrid support**
 - Works with your own Real-Debrid or AllDebrid account
 - Links from Rapidgator, 1Fichier, Mega, Turbobit, Nitroflare and 15 other file hosts download through it automatically
-- Magnet links and .torrent files can go through it too, or use the built-in torrent client
 - Add your key in **Settings > Network, Schedule & Advanced**
-
-**Search**
-- Finds apps, books, papers, videos, music, pictures and torrents in one search, and downloads them
-- Asks F-Droid, GitHub, Open Library, arXiv, the Internet Archive, YouTube, SoundCloud, Wikimedia Commons, Openverse and FOSS Torrents directly
-- Add your own torrent sites from a list, with a link, or through your own Jackett or Prowlarr
-
-**Torrents and magnet links**
-- Built-in BitTorrent client with DHT, PEX and encryption
-- Stream torrent videos as they download, with sequential mode
-- Stop seeding automatically at a set ratio or on mobile data
 
 **Browser and video downloader**
 - Blocks ads, popups and invisible click traps, with filter lists such as HaGeZi, OISD and AdGuard
@@ -203,8 +190,6 @@ _No names yet. You could be the first!_
 | --- | --- | --- |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [youtubedl-android](https://github.com/yausername/youtubedl-android) | Video extraction | Unlicense / GPL-3.0 |
 | [FFmpeg](https://ffmpeg.org/) | Merging audio and video, MP3 conversion | LGPL-2.1+ / GPL |
-| [libtorrent4j](https://github.com/aldenml/libtorrent4j) | Torrent engine | MIT |
-| [jsoup](https://github.com/jhy/jsoup) and [SnakeYAML Engine](https://bitbucket.org/snakeyaml/snakeyaml-engine) | Reading the pages and site files of added search sources | MIT / Apache-2.0 |
 | Jetpack Compose, Room, WebKit and Kotlin Coroutines | UI, storage, browser and concurrency | Apache-2.0 |
 | [Mister Download Manager](https://github.com/anefzaoui/misterdownloadmanager) | Browser link capture script and file-type list (adapted) | GPL-3.0-or-later |
 | Barlow, Chakra Petch, JetBrains Mono, Montserrat, Orbitron, Poppins and Space Grotesk | App fonts | [OFL-1.1](licenses/fonts) |

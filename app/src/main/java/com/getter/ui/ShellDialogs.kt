@@ -34,16 +34,12 @@ import com.getter.core.onNetworkOrPolicyChanged
 import com.getter.core.refreshDynamicRateLimits
 import com.getter.core.refreshSchedulerState
 import com.getter.core.tr
-import com.getter.torrent.TorrentEngineManager
-import com.getter.torrent.cancelStreamBuffering
-import com.getter.torrent.forceLaunchBufferedStream
 import com.getter.ui.browser.BrowserDownload
 import com.getter.ui.components.DirectStreamPrepDialog
 import com.getter.ui.components.DownloadSchedulerDialog
 import com.getter.ui.components.FreeNightDataDialog
 import com.getter.ui.components.GlobalSpeedLimitDialog
 import com.getter.ui.components.MediaFinderSheet
-import com.getter.ui.components.TorrentStreamBufferingDialog
 import com.getter.ui.components.videoAddedText
 
 @Composable
@@ -156,9 +152,9 @@ internal fun CancelDownloadsDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = if (targets.size == 1) {
-                            tr("This removes the download and permanently deletes the data downloaded so far. Torrents are not affected.")
+                            tr("This removes the download and permanently deletes the data downloaded so far.")
                         } else {
-                            tr("This removes these downloads and permanently deletes the data downloaded so far. Torrents are not affected.")
+                            tr("This removes these downloads and permanently deletes the data downloaded so far.")
                         }
                     )
                     targets.take(4).forEach { task ->
@@ -249,19 +245,6 @@ internal fun DeleteAllDownloadsDialog(onDismiss: () -> Unit) {
             }
         }
     )
-}
-
-/** Shown while a torrent video loads enough to start playing. */
-@Composable
-internal fun TorrentStreamBufferingWindow() {
-    val torrentStreamBuffering by TorrentEngineManager.streamBufferingState.collectAsState()
-    torrentStreamBuffering?.let { bufferingState ->
-        TorrentStreamBufferingDialog(
-            state = bufferingState,
-            onOpenAnyway = { TorrentEngineManager.forceLaunchBufferedStream() },
-            onCancel = { TorrentEngineManager.cancelStreamBuffering() }
-        )
-    }
 }
 
 /** Shown while a download is prepared for playing before it is finished. */

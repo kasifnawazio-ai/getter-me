@@ -102,7 +102,7 @@ private fun CategoryFoldersDialog(onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    tr("Files go straight into the folder you pick. Files you already have stay where they are, and torrents keep using the save folder."),
+                    tr("Files go straight into the folder you pick. Files you already have stay where they are."),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(bottom = 6.dp)
                 )

@@ -64,7 +64,7 @@
 
     <!--
         extractNativeLibs: yt-dlp's Python and FFmpeg run as programs, so they must be real files on the device.
-        usesCleartextTraffic: some download links and torrent trackers only work over plain HTTP.
+        usesCleartextTraffic: some download links only work over plain HTTP.
         requestLegacyExternalStorage: saves to the Download folder on Android 10. Newer versions ignore it.
     -->
     <application
@@ -93,32 +93,6 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="magnet" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="content" />
-                <data android:scheme="file" />
-                <data android:mimeType="application/x-bittorrent" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="content" />
-                <data android:scheme="file" />
-                <data android:host="*" />
-                <data android:pathPattern=".*\\.torrent" />
-                <data android:pathPattern=".*\\..*\\.torrent" />
-                <data android:pathPattern=".*\\..*\\..*\\.torrent" />
-            </intent-filter>
         </activity>
 
         <!--
@@ -384,7 +358,7 @@
             <!-- Android 15 ends dataSync services after 6 hours, see enterForeground() in the service. -->
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Downloads, torrents and recordings of live streams that the user started and that can take longer than 6 hours. A notification shows their progress and lets the user pause them." />
+                android:value="Downloads and recordings of live streams that the user started and that can take longer than 6 hours. A notification shows their progress and lets the user pause them." />
         </service>
 
         <receiver

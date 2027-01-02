@@ -250,7 +250,8 @@ object DownloadManagerCore {
                     NetworkMonitor.networkState.collectLatest { snap ->
                         if (lastGen != -1L && snap.networkGeneration != lastGen) {
                             DnsOverHttpsResolver.clearCache()
-                            BandwidthCoordinator.reset()
+                            fairShareAllocator.reset()
+                            fairShareKbps.clear()
                             if (snap.isConnected) {
                                 runningJobs.keys.toList().forEach { id ->
                                     NetworkConnectionFactory.cancelTaskConnections(id)
@@ -1394,8 +1395,8 @@ object DownloadManagerCore {
                 }
                 .sortedWith(compareByDescending<DownloadTaskEntity> { it.priority }.thenBy { it.createdAt })
 
-            // What is live can't wait, so recordings neither need nor take a place in the queue. Waiting for a debrid service takes none either.
-            var activeSlots = runningJobs.size - allEntities.count { runningJobs.containsKey(it.id) && runsBesideQueue(it.extractorSourceUrl, it.downloadMode) }
+            // Live recordings bypass the regular download queue because their media source is time-sensitive.
+            var activeSlots = runningJobs.size - allEntities.count { runningJobs.containsKey(it.id) && isLiveSource(it.extractorSourceUrl) }
             val ctxForFgs = appContext
             var foregroundReady = ctxForFgs == null || DownloadForegroundService.isForeground
             for (entity in queuedOldestFirst) {
@@ -1426,9 +1427,9 @@ object DownloadManagerCore {
                     continue
                 }
 
-                val needsNoSlot = runsBesideQueue(entity.extractorSourceUrl, entity.downloadMode)
+                val needsNoSlot = isLiveSource(entity.extractorSourceUrl)
                 if (activeSlots >= maxConcurrent && !needsNoSlot) {
-                    if (queuedOldestFirst.none { runsBesideQueue(it.extractorSourceUrl, it.downloadMode) }) break
+                    if (queuedOldestFirst.none { isLiveSource(it.extractorSourceUrl) }) break
                     continue
                 }
 

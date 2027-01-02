@@ -94,7 +94,7 @@ fun StorageSettingsPanel() {
                 )
                 StorageRow(
                     title = tr("Downloads list & settings"),
-                    detail = tr("Your downloads, torrents, ad-block lists and settings"),
+                    detail = tr("Your downloads, ad-block lists and settings"),
                     size = size(report?.appDataBytes)
                 )
                 StorageRow(

@@ -56,7 +56,7 @@ internal fun isHostWhitelisted(host: String, whitelistedHosts: Set<String>): Boo
 // Links meant for another app (whatsapp:, tg:, zoommtg:, …). Web, file and in-page schemes stay in the tab.
 private val inTabSchemes = setOf(
     "http", "https", "about", "data", "blob", "javascript", "file", "content",
-    "chrome", "view-source", "ws", "wss", "magnet", "tel", "mailto", "sms", "geo"
+    "chrome", "view-source", "ws", "wss", "tel", "mailto", "sms", "geo"
 )
 
 internal fun isExternalAppScheme(url: String): Boolean {

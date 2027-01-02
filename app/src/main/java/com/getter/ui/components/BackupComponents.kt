@@ -99,7 +99,7 @@ fun BackupSettingsPanel() {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            tr("A backup holds your settings, search sources, bookmarks, and the lists of your downloads and torrents. The downloaded files themselves are not in it."),
+            tr("A backup holds your settings, bookmarks and the list of your downloads. The downloaded files themselves are not in it."),
             style = MaterialTheme.typography.bodyMedium
         )
         SecretsSwitch(withSecrets) { withSecrets = it }
@@ -184,7 +184,7 @@ private fun SecretsSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Include passwords and keys"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    tr("Proxy password, debrid keys, search server keys and website sign-ins. Anyone who opens the file can read them."),
+                    tr("Proxy password, debrid keys and website sign-ins. Anyone who opens the file can read them."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -204,7 +204,7 @@ private fun AskDialog(backup: Backup, onDismiss: () -> Unit, onRestore: () -> Un
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (backup.createdAt > 0L) Text(tr("Saved on {0}", DateFormat.getMediumDateFormat(context).format(Date(backup.createdAt))))
-                Counts(backup.sources.size, backup.bookmarks.size, backup.downloads.size, backup.torrents.size)
+                Counts(backup.downloads.size, backup.bookmarks.size)
                 Text(tr("Your settings are replaced. Your lists stay as they are, and what's missing is added."))
             }
         },
@@ -225,7 +225,7 @@ private fun DoneDialog(backup: Backup, result: RestoreResult?, onRestart: () -> 
                     Text(tr("Something went wrong on the way. You can try it again after the restart."))
                 } else {
                     Text(tr("Added to your lists:"))
-                    Counts(result.sources, result.bookmarks, result.downloads, result.torrents)
+                    Counts(result.downloads, result.bookmarks)
                     if (backup.secretsLeftOut) Text(tr("Passwords and keys weren't in this backup. Enter them again where you need them."))
                     if (result.folderLeftOut) Text(tr("The backup's download folder can't be used here, so your current one stays. You can pick another in Settings."))
                 }
@@ -237,11 +237,9 @@ private fun DoneDialog(backup: Backup, result: RestoreResult?, onRestart: () -> 
 }
 
 @Composable
-private fun Counts(sources: Int, bookmarks: Int, downloads: Int, torrents: Int) {
+private fun Counts(downloads: Int, bookmarks: Int) {
     Column {
         Text(tr("Downloads: {0}", downloads))
-        Text(tr("Torrents: {0}", torrents))
         Text(tr("Bookmarks: {0}", bookmarks))
-        Text(tr("Search sources: {0}", sources))
     }
 }

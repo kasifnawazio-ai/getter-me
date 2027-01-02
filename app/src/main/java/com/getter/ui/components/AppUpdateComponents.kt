@@ -200,13 +200,11 @@ internal fun AboutUpdatesSettingsCard(
                 )
                 val credits = remember {
                     listOf(
-                        "libtorrent4j" to tr("BitTorrent & magnet engine (MIT)"),
                         "Jetpack Compose, Room & WebKit" to tr("Android UI, storage & browser (Apache-2.0)"),
                         "Kotlin Coroutines" to tr("Concurrency & background work (Apache-2.0)"),
                         "yt-dlp" to tr("Finds videos and qualities on supported sites (Unlicense)"),
                         "youtubedl-android" to tr("Runs yt-dlp and FFmpeg on Android (GPL-3.0)"),
                         "FFmpeg" to tr("Joins video and audio, converts to MP3 (LGPL-2.1+ / GPL)"),
-                        "jsoup & SnakeYAML Engine" to tr("Read the pages and site files of added search sources (MIT / Apache-2.0)"),
                         "Mister Download Manager" to tr("Link capture & file types, adapted (GPL-3.0-or-later)"),
                         "Barlow, Chakra Petch, JetBrains Mono, Montserrat, Orbitron, Poppins & Space Grotesk" to tr("App fonts (SIL Open Font License 1.1)")
                     )
