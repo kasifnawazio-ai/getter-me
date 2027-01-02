@@ -446,7 +446,7 @@ object AppUpdateManager {
     /**
      * Picks the APK for a device from an update manifest. The optional "apks" object maps
      * an ABI to {"url", "sha256"}; the first of [deviceAbis] (most preferred first) found
-     * there wins. Without a match the universal "apkUrl" is used.
+     * there wins. If no ABI matches, the optional legacy "apkUrl" is used only when present (for example, a universal APK).
      */
     internal fun chooseManifestApk(json: JSONObject, deviceAbis: List<String>): ManifestApk? {
         val perAbi = json.optJSONObject("apks")
