@@ -1,4 +1,6 @@
 import java.io.FileInputStream
+import HttpURLConnection
+import java.net.URL
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.util.Locale
@@ -86,10 +88,10 @@ val downloadGoogleSansFlexFont by tasks.registering {
         val target = fontFile.get().asFile
         target.parentFile.mkdirs()
         if (!target.exists()) {
-            val url = java.net.URL(
+            val url = URL(
                 "https://raw.githubusercontent.com/googlefonts/googlesans-flex/main/documentation/demo-fonts/GoogleSansFlex%5BGRAD%2CROND%2Copsz%2Cslnt%2Cwdth%2Cwght%5D18B2.ttf"
             )
-            val connection = url.openConnection() as java.net.HttpURLConnection
+            val connection = url.openConnection() as HttpURLConnection
             connection.connectTimeout = 20_000
             connection.readTimeout = 60_000
             connection.instanceFollowRedirects = true
