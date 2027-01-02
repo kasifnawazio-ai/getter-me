@@ -7,21 +7,19 @@
 
 <br />
 
-**A fast, free download manager for Android, with an ad-blocking browser and video downloader.**
+**Personal-use Getter ME build for the Infinix Note 12 (X670 / X670-GL).**
 
 No ads. No tracking. No paywalls.
 
-[![Latest release](https://img.shields.io/github/v/release/Boostryx/getter?style=flat-square&labelColor=101a2d&label=latest&color=7C83FD)](https://github.com/Boostryx/getter/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Boostryx/getter/total?style=flat-square&labelColor=101a2d&label=downloads&color=2D87FF)](https://github.com/Boostryx/getter/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/Boostryx/getter/build.yml?branch=main&style=flat-square&labelColor=101a2d&label=build)](https://github.com/Boostryx/getter/actions/workflows/build.yml)
-[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&labelColor=101a2d&logo=android&logoColor=white)](#install)
+[![Latest release](https://img.shields.io/github/v/release/kasifnawazio-ai/getter-me?style=flat-square&labelColor=101a2d&label=latest&color=7C83FD)](https://github.com/kasifnawazio-ai/getter-me/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/kasifnawazio-ai/getter-me/total?style=flat-square&labelColor=101a2d&label=downloads&color=2D87FF)](https://github.com/kasifnawazio-ai/getter-me/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/kasifnawazio-ai/getter-me/build.yml?branch=redesign/settings-navigation&style=flat-square&labelColor=101a2d&label=build)](https://github.com/kasifnawazio-ai/getter-me/actions/workflows/build.yml)
+[![Android 13+](https://img.shields.io/badge/Android-13%2B-3DDC84?style=flat-square&labelColor=101a2d&logo=android&logoColor=white)](#install)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square&labelColor=101a2d)](LICENSE)
 
 <br />
 
-<a href="https://github.com/Boostryx/getter/releases/latest"><img src="docs/assets/button-download.svg" alt="Download APK" height="64" /></a>
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.getter%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FBoostryx%2Fgetter%22%2C%22author%22%3A%22Boostryx%22%2C%22name%22%3A%22Getter%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D"><img src="docs/assets/button-obtainium.svg" alt="Get it on Obtainium" height="64" /></a>
-<a href="https://boostryx.gumroad.com/l/getter"><img src="docs/assets/button-support.svg" alt="Support Getter" height="64" /></a>
+<a href="https://github.com/kasifnawazio-ai/getter-me/releases/latest"><img src="docs/assets/button-download.svg" alt="Download X670 APK" height="64" /></a>
 
 <br />
 
@@ -86,18 +84,18 @@ No ads. No tracking. No paywalls.
 
 ## Install
 
-1. Download `Getter-vX.Y.Z.apk` from the [latest release](https://github.com/Boostryx/getter/releases/latest).
-2. Open the file. If Android asks, allow **Install unknown apps** for your browser or file manager.
-3. Tap **Install**.
+This is a **personal-use, device-specific build** for the **Infinix Note 12 X670 / X670-GL**.
+
+1. Download the single `Getter-vX.Y.Z-arm64-v8a.apk` file from the [latest Getter ME release](https://github.com/kasifnawazio-ai/getter-me/releases/latest).
+2. Open the APK on the X670 and allow **Install unknown apps** for the file manager or browser if Android asks.
+3. Tap **Install**. Existing Getter ME data is retained when updating the same package.
+
+**Compatibility requirements:** Infinix Note 12 X670 / X670-GL, Android 13 (API 33) or newer, and 64-bit ARM (`arm64-v8a`). The release contains no universal, 32-bit ARM, or x86 APK and is not intended for other devices.
 
 > [!NOTE]
-> Getter isn't on Google Play, so Play Protect may say the developer is unrecognized. Make sure the APK came from this page, then tap **More details > Install anyway**.
+> The release signing key remains the same, so this build can update the earlier Getter ME installation without changing its package ID (`com.getter.me`). Play Protect may still show its standard warning for apps installed outside Google Play.
 
-**With Obtainium:** [Obtainium](https://github.com/ImranR98/Obtainium) installs apps straight from their GitHub releases and tells you about new versions. With it installed, open [this link](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.getter%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FBoostryx%2Fgetter%22%2C%22author%22%3A%22Boostryx%22%2C%22name%22%3A%22Getter%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D) on your phone and confirm. Getter is added with the right settings, and you get the smaller APK for your device. You can also paste `https://github.com/Boostryx/getter` into Obtainium's **Add App** page.
-
-**Requirements:** Android 8.0 or newer. The universal APK works on all phones and tablets. Smaller per-CPU files (`arm64-v8a`, `armeabi-v7a`, `x86_64`) are listed under each release.
-
-**Updating:** Getter checks for new versions and offers them in the app (**Settings > About & App Updates**). Updates install over the old version and keep your downloads and settings.
+**Updating:** Getter checks the fork's release manifest and offers compatible updates in **Settings > About & App Updates**.
 
 **Recommended:** [VLC for Android](https://play.google.com/store/apps/details?id=org.videolan.vlc) for streaming videos while they download.
 
@@ -154,7 +152,7 @@ b54c2520283b1e205c5637656ff322e58364caa2151fd9294c9275d74fa012ee
 
 Builds you make yourself show a one-time "Unofficial build" notice, because they aren't signed with the official Getter key. Everything still works.
 
-To prepare release files (per-CPU and universal APKs, `version.json`, checksums and notes) run `./gradlew prepareGitHubRelease`.
+To prepare the single X670 `arm64-v8a` release APK, its update manifest, checksum and notes, run `./gradlew prepareGitHubRelease`.
 
 ---
 
