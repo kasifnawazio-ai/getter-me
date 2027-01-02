@@ -100,7 +100,6 @@ import com.getter.ui.browser.rememberSlidingBars
 import com.getter.ui.components.AddDownloadUrlDialog
 import com.getter.ui.components.AppBottomBar
 import com.getter.ui.components.AppNavigationRail
-import com.getter.ui.components.DebridRequest
 import com.getter.ui.components.AppUpdateDialog
 import com.getter.ui.components.BandwidthPriorityPermissionDialog
 import com.getter.ui.components.BatchImportDialog
@@ -110,6 +109,7 @@ import com.getter.ui.components.DualOptionDeleteDialog
 import com.getter.ui.components.DuplicateDownloadConfirmDialog
 import com.getter.ui.components.FileSafetyReportDialog
 import com.getter.ui.components.FirstRunSetupDialog
+import com.getter.ui.components.MediaVlcStreamingTipDialog
 import com.getter.ui.components.HarmfulFileOpenWarningDialog
 import com.getter.ui.components.PreFlightDownloadDialog
 import com.getter.ui.components.RawHeadersDialog
@@ -210,7 +210,7 @@ fun GetterAppShell(
         }
     }
     fun launchLiveStreamWithVlcTip(item: DownloadTask) {
-        if (!vlcStreamTipDismissed) {
+        if (!mediaStreamTipDismissed) {
             pendingDirectStreamVlcTipTask = item
         } else {
             DownloadManagerCore.streamMediaDownload(context, item.id, VLC_PACKAGE_NAME)
@@ -308,7 +308,7 @@ fun GetterAppShell(
             areNotificationsEnabled = BackgroundPermissionsHelper.areNotificationsEnabled(context)
             oemAutostartAllowed = OemBackgroundSettings.autostartAllowed(context)
             val anyMissing = buildFirstRunSetupSteps(context).any { !it.isGranted() }
-            val hasBlockingModal = pendingPreFlight != null ||
+            val hasBlockingModal = pendingPreFlight != null
             if (!UserPreferencesManager.backgroundOnboardingShown.value &&
                 !hasBlockingModal &&
                 anyMissing
@@ -1063,7 +1063,7 @@ fun GetterAppShell(
     }
 
     pendingDirectStreamVlcTipTask?.let { streamTask ->
-        VlcStreamingTipDialog(
+        MediaVlcStreamingTipDialog(
             fileName = streamTask.title,
             recommendationText = tr("For the smoothest live playback and seeking while downloading videos, we recommend VLC Media Player."),
             onDismiss = { pendingDirectStreamVlcTipTask = null },
