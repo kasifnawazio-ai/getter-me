@@ -3,10 +3,9 @@ package com.getter.core
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Environment
-import com.getter.ui.theme.AppFontFamily
 import com.getter.ui.theme.TransferCardSize
-import com.getter.ui.theme.AppThemeStyle
 import com.getter.ui.theme.ThemeChoice
+import com.getter.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -97,15 +96,9 @@ object UserPreferencesManager {
     internal const val KEY_DELETE_ACTION = "pref_delete_action_v1"
     internal const val KEY_CLIPBOARD_GRABBER_ENABLED = "pref_clipboard_grabber_v1"
     internal const val KEY_LAST_IGNORED_CLIPBOARD_URL = "pref_last_ignored_clipboard_url_v1"
-    internal const val KEY_THEME_STYLE = "pref_theme_style_v2"
     internal const val KEY_APP_ICON_MATCHES_THEME = "pref_app_icon_matches_theme"
-    internal const val KEY_FONT_FAMILY = "pref_font_family_v2"
+    internal const val KEY_THEME_MODE = "pref_theme_mode_v1"
     internal const val KEY_TRANSFER_CARD_SIZE = "pref_transfer_card_size_v1"
-    internal const val KEY_CUSTOM_THEME_PRIMARY_HEX = "pref_custom_theme_primary_hex_v1"
-    internal const val KEY_CUSTOM_THEME_IS_DARK = "pref_custom_theme_is_dark_v1"
-    internal const val KEY_THEME_FOLLOWS_PHONE = "pref_theme_follows_phone"
-    internal const val KEY_THEME_LIGHT = "pref_theme_light"
-    internal const val KEY_THEME_DARK = "pref_theme_dark"
     internal const val KEY_MAX_THREADS = "pref_max_threads_v2"
     internal const val KEY_MAX_CONCURRENT_TASKS = "pref_max_concurrent_tasks_v2"
     internal const val KEY_WIFI_ONLY = "pref_wifi_only_v2"
@@ -219,17 +212,11 @@ object UserPreferencesManager {
     private val _themeChoice = MutableStateFlow(ThemeChoice())
     val themeChoice: StateFlow<ThemeChoice> = _themeChoice.asStateFlow()
 
-    private val _fontFamily = MutableStateFlow(AppFontFamily.DEFAULT)
-    val fontFamily: StateFlow<AppFontFamily> = _fontFamily.asStateFlow()
-
     private val _transferCardSize = MutableStateFlow(TransferCardSize.MEDIUM)
     val transferCardSize: StateFlow<TransferCardSize> = _transferCardSize.asStateFlow()
 
     private val _appIconMatchesTheme = MutableStateFlow(false)
     val appIconMatchesTheme: StateFlow<Boolean> = _appIconMatchesTheme.asStateFlow()
-
-    private val _customThemePrimaryHex = MutableStateFlow("#AB47BC")
-    val customThemePrimaryHex: StateFlow<String> = _customThemePrimaryHex.asStateFlow()
 
     private val _showFilePreviews = MutableStateFlow(true)
     val showFilePreviews: StateFlow<Boolean> = _showFilePreviews.asStateFlow()
@@ -437,20 +424,22 @@ object UserPreferencesManager {
             )
             _clipboardGrabberEnabled.value = shared.getBoolean(KEY_CLIPBOARD_GRABBER_ENABLED, true)
             _themeChoice.value = ThemeChoice(
-                single = AppThemeStyle.fromName(shared.getString(KEY_THEME_STYLE, null)),
-                customIsDark = shared.getBoolean(KEY_CUSTOM_THEME_IS_DARK, true),
-                followsPhone = shared.getBoolean(KEY_THEME_FOLLOWS_PHONE, false),
-                light = shared.getString(KEY_THEME_LIGHT, null)?.let(AppThemeStyle::fromName),
-                dark = shared.getString(KEY_THEME_DARK, null)?.let(AppThemeStyle::fromName)
+                mode = ThemeMode.fromName(shared.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name))
             )
-            _fontFamily.value = AppFontFamily.fromName(
-                shared.getString(KEY_FONT_FAMILY, AppFontFamily.DEFAULT.name)
-            )
+            // Drop obsolete visual preferences; the app now owns one font and one wallpaper palette.
+            shared.edit()
+                .remove("pref_theme_style_v2")
+                .remove("pref_font_family_v2")
+                .remove("pref_custom_theme_primary_hex_v1")
+                .remove("pref_custom_theme_is_dark_v1")
+                .remove("pref_theme_follows_phone")
+                .remove("pref_theme_light")
+                .remove("pref_theme_dark")
+                .apply()
             _transferCardSize.value = TransferCardSize.fromName(
                 shared.getString(KEY_TRANSFER_CARD_SIZE, TransferCardSize.MEDIUM.name)
             )
             _appIconMatchesTheme.value = shared.getBoolean(KEY_APP_ICON_MATCHES_THEME, false)
-            _customThemePrimaryHex.value = shared.getString(KEY_CUSTOM_THEME_PRIMARY_HEX, "#AB47BC") ?: "#AB47BC"
             _showFilePreviews.value = shared.getBoolean(KEY_SHOW_FILE_PREVIEWS, true)
             _maxThreadsPerTask.value = shared.getInt(KEY_MAX_THREADS, 16).coerceIn(1, 32)
             _maxConcurrentDownloads.value = shared.getInt(KEY_MAX_CONCURRENT_TASKS, 3).coerceIn(1, 6)
@@ -576,28 +565,12 @@ object UserPreferencesManager {
 
     fun setThemeChoice(choice: ThemeChoice) {
         _themeChoice.value = choice
-        prefs?.edit()
-            ?.putString(KEY_THEME_STYLE, choice.single.name)
-            ?.putBoolean(KEY_CUSTOM_THEME_IS_DARK, choice.customIsDark)
-            ?.putBoolean(KEY_THEME_FOLLOWS_PHONE, choice.followsPhone)
-            ?.putString(KEY_THEME_LIGHT, choice.light?.name)
-            ?.putString(KEY_THEME_DARK, choice.dark?.name)
-            ?.apply()
+        prefs?.edit()?.putString(KEY_THEME_MODE, choice.mode.name)?.apply()
     }
 
     fun setAppIconMatchesTheme(matches: Boolean) {
         _appIconMatchesTheme.value = matches
         prefs?.edit()?.putBoolean(KEY_APP_ICON_MATCHES_THEME, matches)?.apply()
-    }
-
-    fun setCustomThemePrimaryHex(hex: String) {
-        _customThemePrimaryHex.value = hex
-        prefs?.edit()?.putString(KEY_CUSTOM_THEME_PRIMARY_HEX, hex)?.apply()
-    }
-
-    fun setFontFamily(font: AppFontFamily) {
-        _fontFamily.value = font
-        prefs?.edit()?.putString(KEY_FONT_FAMILY, font.name)?.apply()
     }
 
     fun setTransferCardSize(size: TransferCardSize) {
