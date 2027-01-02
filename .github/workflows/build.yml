@@ -31,5 +31,5 @@ jobs:
           cache: gradle
 
       - name: Unit tests and debug build
-        run: ./gradlew testDebugUnitTest compileDebugAndroidTestKotlin assembleDebug --console=plain
+        run: ./gradlew testDebugUnitTest compileDebugAndroidTestKotlin assembleDebug assembleRelease --console=plain
 
