@@ -250,7 +250,8 @@ object DownloadManagerCore {
                     NetworkMonitor.networkState.collectLatest { snap ->
                         if (lastGen != -1L && snap.networkGeneration != lastGen) {
                             DnsOverHttpsResolver.clearCache()
-                            BandwidthCoordinator.reset()
+                            fairShareAllocator.reset()
+                            fairShareKbps.clear()
                             if (snap.isConnected) {
                                 runningJobs.keys.toList().forEach { id ->
                                     NetworkConnectionFactory.cancelTaskConnections(id)
