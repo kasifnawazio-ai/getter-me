@@ -58,6 +58,12 @@ class AppActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val localeManager = getSystemService(android.app.LocaleManager::class.java)
+            if (localeManager.applicationLocales.toLanguageTags() != "en-IN") {
+                localeManager.applicationLocales = LocaleList.forLanguageTags("en-IN")
+            }
+        }
         val integrityVerdict = AppIntegrityGuard.verify(applicationContext)
         UserPreferencesManager.init(applicationContext)
 
