@@ -108,7 +108,6 @@ import com.getter.ui.components.FileSafetySettingsCard
 import com.getter.ui.components.PowerNetworkSettingsContent
 import com.getter.ui.components.CategoryFoldersRow
 import com.getter.ui.components.SaveLocationSelectorRow
-import com.getter.ui.components.SettingsTopSupportCard
 import com.getter.ui.theme.TransferCardSize
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -228,15 +227,15 @@ internal fun SettingsScreen(
 
     val selectedSectionTitle = when (selectedSectionKey) {
         "appearance" -> tr("Appearance")
-        "downloads" -> tr("Downloads & Queue")
-        "data_speed" -> tr("Data Saver & Turbo Speed")
-        "background_safety" -> tr("Background & Safety")
+        "downloads" -> tr("Downloads")
+        "data_speed" -> tr("Mobile Data & Bandwidth")
+        "background_safety" -> tr("Reliability & Safety")
         "storage" -> tr("Storage")
         "backup" -> tr("Backup & Restore")
         "media" -> tr("Media Downloads")
-        "logins" -> tr("Website Logins")
-        "advanced" -> tr("Network, Schedule & Advanced")
-        "about_updates" -> tr("About & App Updates")
+        "browser" -> tr("Browser")
+        "advanced" -> tr("Network & Scheduling")
+        "about_updates" -> tr("App Updates")
         else -> tr("Settings")
     }
 
@@ -257,7 +256,7 @@ internal fun SettingsScreen(
     val isCustomDefaultFolder = downloadDirectoryTreeUri != null ||
         downloadDirectory != UserPreferencesManager.defaultDownloadDirPath()
 
-    // Not remembered: it must follow a language change, not just a new limit.
+    // Keep the displayed speed limit in sync with the saved value.
     val speedLimitLabel = run {
         when {
             globalSpeedLimitKbps <= 0 -> tr("Unlimited")
@@ -327,7 +326,7 @@ internal fun SettingsScreen(
                 .widthIn(max = 760.dp)
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(top = 14.dp, bottom = 40.dp)
         ) {
             item(key = "settings_header") {
@@ -357,242 +356,10 @@ internal fun SettingsScreen(
                 }
             }
 
-            item(key = "settings_support_card") {
-                if (selectedSectionKey == null) {
-                SettingsTopSupportCard(onOpenDonateDialog = onOpenSupportDonateDialog)
-            
-                }
-            }
-
-            item(key = "settings_quick_access") {
-                if (selectedSectionKey == null) {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = tr("QUICK ACCESS"),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        SettingsQuickSwitchRow(
-                            title = tr("Wi-Fi Only Downloads"),
-                            subtitle = tr("Pause downloads automatically on mobile data"),
-                            checked = wifiOnlyDownloads,
-                            onCheckedChange = onWifiOnlyChange
-                        )
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-
-                        SettingsQuickSwitchRow(
-                            title = tr("Battery Saver"),
-                            subtitle = tr("Use fewer connections to save power"),
-                            checked = batterySaverEnabled,
-                            onCheckedChange = onBatterySaverChange
-                        )
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onOpenSpeedLimitDialog() }
-                                .padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr("Speed Limit"),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = tr("Cap download speed to keep browsing smooth"),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (globalSpeedLimitKbps > 0) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                }
-                            ) {
-                                Text(
-                                    text = speedLimitLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (globalSpeedLimitKbps > 0) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-
-                        Text(
-                            text = tr("Save Folder"),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        SaveLocationSelectorRow(
-                            selectedDirectoryPath = downloadDirectory,
-                            selectedTreeUri = downloadDirectoryTreeUri,
-                            isCustomLocation = isCustomDefaultFolder,
-                            onPickFolderClick = {
-                                runCatching { defaultFolderPicker.launch(null) }
-                                    .onFailure {
-                                        Toast.makeText(
-                                            context,
-                                            tr("No system folder picker available"),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                            },
-                            onResetDefaultClick = if (isCustomDefaultFolder) {
-                                {
-                                    onResetDownloadDirectory()
-                                    Toast.makeText(
-                                        context,
-                                        tr("Restored default Downloads folder"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            } else null
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        CategoryFoldersRow()
-                    }
-                }
-            
-                }
-            }
-
-            item(key = "label_general") {
-                if (selectedSectionKey == null) {
-                SettingsSectionLabel(tr("GENERAL"))
-            
-                }
-            }
-
-            item(key = "sec_appearance") {
-                if (selectedSectionKey == null || selectedSectionKey == "appearance") {
-                SettingsAccordionCard(
-                    title = tr("Appearance"),
-                    subtitle = themeSummary(),
-                    icon = Icons.Default.Palette,
-                    expanded = selectedSectionKey == "appearance",
-                    onToggle = { openSettingsSection("appearance") },
-                    showHeader = selectedSectionKey == null
-                ) {
-                    ThemePicker()
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-
-                    AppIconPicker()
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-
-                    Text(
-                        text = tr("Card Size"),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = tr("Size of download cards"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        val cardSizes = TransferCardSize.entries
-                        cardSizes.forEachIndexed { index, size ->
-                            SegmentedButton(
-                                selected = transferCardSize == size,
-                                onClick = {
-                                    if (transferCardSize != size) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onTransferCardSizeChange(size)
-                                    }
-                                },
-                                shape = SegmentedButtonDefaults.itemShape(index, cardSizes.size),
-                                icon = {},
-                                label = { AutoFitText(size.displayName) }
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-
-                    SettingsQuickSwitchRow(
-                        title = tr("File & Media Previews"),
-                        subtitle = tr("Show thumbnails and icons on download cards"),
-                        checked = showFilePreviews,
-                        onCheckedChange = onShowFilePreviewsChange
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-
-                    SettingsQuickSwitchRow(
-                        title = tr("Allow Once Prompt"),
-                        subtitle = tr("Show a bar in browser tabs when a popup or trap link is blocked, so you can open it once"),
-                        checked = browserAllowOncePrompt,
-                        onCheckedChange = { enabled ->
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            UserPreferencesManager.setBrowserAllowOncePrompt(enabled)
-                        }
-                    )
-                }
-            
-                }
-            }
-
             item(key = "sec_downloads") {
                 if (selectedSectionKey == null || selectedSectionKey == "downloads") {
                 SettingsAccordionCard(
-                    title = tr("Downloads & Queue"),
+                    title = tr("Downloads"),
                     subtitle = tr("{0} connections · {1} at once", maxConnections, maxConcurrentDownloads),
                     icon = Icons.Default.Download,
                     expanded = selectedSectionKey == "downloads",
@@ -719,10 +486,51 @@ internal fun SettingsScreen(
                 }
             }
 
+            item(key = "sec_media") {
+                if (selectedSectionKey == null || selectedSectionKey == "media") {
+                SettingsAccordionCard(
+                    title = tr("Media Downloads"),
+                    subtitle = com.getter.ui.components.mediaSettingsSummary(),
+                    icon = Icons.Default.VideoLibrary,
+                    expanded = selectedSectionKey == "media",
+                    onToggle = { openSettingsSection("media") },
+                    showHeader = selectedSectionKey == null
+                ) {
+                    com.getter.ui.components.MediaSettingsPanel()
+                }
+            
+                }
+            }
+
+            item(key = "sec_browser") {
+                if (selectedSectionKey == null || selectedSectionKey == "browser") {
+                    SettingsAccordionCard(
+                        title = "Browser",
+                        subtitle = "Popup prompts and website logins",
+                        icon = Icons.Default.Key,
+                        expanded = selectedSectionKey == "browser",
+                        onToggle = { openSettingsSection("browser") },
+                        showHeader = selectedSectionKey == null
+                    ) {
+                    SettingsQuickSwitchRow(
+                        title = tr("Allow Once Prompt"),
+                        subtitle = tr("Show a bar in browser tabs when a popup or trap link is blocked, so you can open it once"),
+                        checked = browserAllowOncePrompt,
+                        onCheckedChange = { enabled ->
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            UserPreferencesManager.setBrowserAllowOncePrompt(enabled)
+                        }
+                    )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                        com.getter.ui.components.SiteLoginsPanel()
+                    }
+                }
+            }
+
             item(key = "sec_data_speed") {
                 if (selectedSectionKey == null || selectedSectionKey == "data_speed") {
                 SettingsAccordionCard(
-                    title = tr("Data Saver & Turbo Speed"),
+                    title = tr("Mobile Data & Bandwidth"),
                     subtitle = dataSpeedSummary,
                     icon = Icons.Default.Speed,
                     expanded = selectedSectionKey == "data_speed",
@@ -762,123 +570,10 @@ internal fun SettingsScreen(
                 }
             }
 
-            item(key = "sec_background_safety") {
-                if (selectedSectionKey == null || selectedSectionKey == "background_safety") {
-                SettingsAccordionCard(
-                    title = tr("Background & Safety"),
-                    subtitle = backgroundSafetySummary,
-                    icon = Icons.Default.Shield,
-                    expanded = selectedSectionKey == "background_safety",
-                    onToggle = { openSettingsSection("background_safety") },
-                    showHeader = selectedSectionKey == null
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BackgroundReliabilitySettingsCard(
-                            isBatteryUnrestricted = isBatteryUnrestricted,
-                            canScheduleExactAlarms = canScheduleExactAlarms,
-                            autoResumeOnReconnect = autoResumeOnReconnect,
-                            autoRefreshExpiredLinks = autoRefreshExpiredLinks,
-                            batterySaverEnabled = batterySaverEnabled,
-                            onBatterySaverChange = onBatterySaverChange,
-                            onRequestBatteryExemption = onRequestBatteryExemption,
-                            onRequestExactAlarms = onRequestExactAlarms,
-                            onAutoResumeChange = onAutoResumeChange,
-                            onAutoRefreshLinksChange = onAutoRefreshLinksChange,
-                            oemGuide = oemGuide,
-                            oemAutostartAllowed = oemAutostartAllowed,
-                            oemAcknowledged = oemAcknowledged,
-                            onOpenOemSettings = onOpenOemSettings,
-                            onOemAcknowledgedChange = onOemAcknowledgedChange,
-                            resumeInterruptedTransfers = resumeInterruptedTransfers,
-                            onResumeInterruptedChange = onResumeInterruptedChange
-                        )
-                        FileSafetySettingsCard(
-                            enabled = nativeSafetyScanEnabled,
-                            cachedReportsCount = cachedSafetyReportsCount,
-                            onToggleEnabled = onNativeSafetyScanChange,
-                            onClearHistory = onClearSafetyReports
-                        )
-                    }
-                }
-            
-                }
-            }
-
-            item(key = "sec_storage") {
-                if (selectedSectionKey == null || selectedSectionKey == "storage") {
-                SettingsAccordionCard(
-                    title = tr("Storage"),
-                    subtitle = com.getter.ui.components.storageSettingsSummary(),
-                    icon = Icons.Default.Storage,
-                    expanded = selectedSectionKey == "storage",
-                    onToggle = { openSettingsSection("storage") },
-                    showHeader = selectedSectionKey == null
-                ) {
-                    com.getter.ui.components.StorageSettingsPanel()
-                }
-            
-                }
-            }
-
-            item(key = "sec_backup") {
-                if (selectedSectionKey == null || selectedSectionKey == "backup") {
-                SettingsAccordionCard(
-                    title = tr("Backup & Restore"),
-                    subtitle = tr("Save your settings and lists, or bring them back"),
-                    icon = Icons.Default.SettingsBackupRestore,
-                    expanded = selectedSectionKey == "backup",
-                    onToggle = { openSettingsSection("backup") },
-                    showHeader = selectedSectionKey == null
-                ) {
-                    com.getter.ui.components.BackupSettingsPanel()
-                }
-            
-                }
-            }
-
-            item(key = "label_power_user") {
-                if (selectedSectionKey == null) {
-                SettingsSectionLabel(tr("POWER USER"))
-            
-                }
-            }
-
-            item(key = "sec_media") {
-                if (selectedSectionKey == null || selectedSectionKey == "media") {
-                SettingsAccordionCard(
-                    title = tr("Media Downloads"),
-                    subtitle = com.getter.ui.components.mediaSettingsSummary(),
-                    icon = Icons.Default.VideoLibrary,
-                    expanded = selectedSectionKey == "media",
-                    onToggle = { openSettingsSection("media") },
-                    showHeader = selectedSectionKey == null
-                ) {
-                    com.getter.ui.components.MediaSettingsPanel()
-                }
-            
-                }
-            }
-
-            item(key = "sec_logins") {
-                if (selectedSectionKey == null || selectedSectionKey == "logins") {
-                SettingsAccordionCard(
-                    title = tr("Website Logins"),
-                    subtitle = tr("Usernames and passwords for servers that ask for them"),
-                    icon = Icons.Default.Key,
-                    expanded = selectedSectionKey == "logins",
-                    onToggle = { openSettingsSection("logins") },
-                    showHeader = selectedSectionKey == null
-                ) {
-                    com.getter.ui.components.SiteLoginsPanel()
-                }
-            
-                }
-            }
-
             item(key = "sec_advanced") {
                 if (selectedSectionKey == null || selectedSectionKey == "advanced") {
                 SettingsAccordionCard(
-                    title = tr("Network, Schedule & Advanced"),
+                    title = tr("Network & Scheduling"),
                     subtitle = advancedSummary,
                     icon = Icons.Default.Tune,
                     expanded = selectedSectionKey == "advanced",
@@ -931,6 +626,191 @@ internal fun SettingsScreen(
                 }
             }
 
+            item(key = "sec_background_safety") {
+                if (selectedSectionKey == null || selectedSectionKey == "background_safety") {
+                SettingsAccordionCard(
+                    title = tr("Reliability & Safety"),
+                    subtitle = backgroundSafetySummary,
+                    icon = Icons.Default.Shield,
+                    expanded = selectedSectionKey == "background_safety",
+                    onToggle = { openSettingsSection("background_safety") },
+                    showHeader = selectedSectionKey == null
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BackgroundReliabilitySettingsCard(
+                            isBatteryUnrestricted = isBatteryUnrestricted,
+                            canScheduleExactAlarms = canScheduleExactAlarms,
+                            autoResumeOnReconnect = autoResumeOnReconnect,
+                            autoRefreshExpiredLinks = autoRefreshExpiredLinks,
+                            batterySaverEnabled = batterySaverEnabled,
+                            onBatterySaverChange = onBatterySaverChange,
+                            onRequestBatteryExemption = onRequestBatteryExemption,
+                            onRequestExactAlarms = onRequestExactAlarms,
+                            onAutoResumeChange = onAutoResumeChange,
+                            onAutoRefreshLinksChange = onAutoRefreshLinksChange,
+                            oemGuide = oemGuide,
+                            oemAutostartAllowed = oemAutostartAllowed,
+                            oemAcknowledged = oemAcknowledged,
+                            onOpenOemSettings = onOpenOemSettings,
+                            onOemAcknowledgedChange = onOemAcknowledgedChange,
+                            resumeInterruptedTransfers = resumeInterruptedTransfers,
+                            onResumeInterruptedChange = onResumeInterruptedChange
+                        )
+                        FileSafetySettingsCard(
+                            enabled = nativeSafetyScanEnabled,
+                            cachedReportsCount = cachedSafetyReportsCount,
+                            onToggleEnabled = onNativeSafetyScanChange,
+                            onClearHistory = onClearSafetyReports
+                        )
+                    }
+                }
+            
+                }
+            }
+
+            item(key = "sec_storage") {
+                if (selectedSectionKey == null || selectedSectionKey == "storage") {
+                SettingsAccordionCard(
+                    title = tr("Storage"),
+                    subtitle = com.getter.ui.components.storageSettingsSummary(),
+                    icon = Icons.Default.Storage,
+                    expanded = selectedSectionKey == "storage",
+                    onToggle = { openSettingsSection("storage") },
+                    showHeader = selectedSectionKey == null
+                ) {
+                        Text(
+                            text = tr("Save Folder"),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SaveLocationSelectorRow(
+                            selectedDirectoryPath = downloadDirectory,
+                            selectedTreeUri = downloadDirectoryTreeUri,
+                            isCustomLocation = isCustomDefaultFolder,
+                            onPickFolderClick = {
+                                runCatching { defaultFolderPicker.launch(null) }
+                                    .onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            tr("No system folder picker available"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                            },
+                            onResetDefaultClick = if (isCustomDefaultFolder) {
+                                {
+                                    onResetDownloadDirectory()
+                                    Toast.makeText(
+                                        context,
+                                        tr("Restored default Downloads folder"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            } else null
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        CategoryFoldersRow()
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                    com.getter.ui.components.StorageSettingsPanel()
+                }
+            
+                }
+            }
+
+            item(key = "sec_appearance") {
+                if (selectedSectionKey == null || selectedSectionKey == "appearance") {
+                SettingsCategoryPage(
+                    title = tr("Appearance"),
+                    subtitle = themeSummary(),
+                    icon = Icons.Default.Palette,
+                    expanded = selectedSectionKey == "appearance",
+                    onToggle = { openSettingsSection("appearance") },
+                    showHeader = selectedSectionKey == null
+                ) {
+                    ThemePicker()
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    AppIconPicker()
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    Text(
+                        text = tr("Card Size"),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = tr("Size of download cards"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        val cardSizes = TransferCardSize.entries
+                        cardSizes.forEachIndexed { index, size ->
+                            SegmentedButton(
+                                selected = transferCardSize == size,
+                                onClick = {
+                                    if (transferCardSize != size) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onTransferCardSizeChange(size)
+                                    }
+                                },
+                                shape = SegmentedButtonDefaults.itemShape(index, cardSizes.size),
+                                icon = {},
+                                label = { AutoFitText(size.displayName) }
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    SettingsQuickSwitchRow(
+                        title = tr("File & Media Previews"),
+                        subtitle = tr("Show thumbnails and icons on download cards"),
+                        checked = showFilePreviews,
+                        onCheckedChange = onShowFilePreviewsChange
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 10.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+
+                }
+            
+                }
+            }
+
+            item(key = "sec_backup") {
+                if (selectedSectionKey == null || selectedSectionKey == "backup") {
+                SettingsAccordionCard(
+                    title = tr("Backup & Restore"),
+                    subtitle = tr("Save your settings and lists, or bring them back"),
+                    icon = Icons.Default.SettingsBackupRestore,
+                    expanded = selectedSectionKey == "backup",
+                    onToggle = { openSettingsSection("backup") },
+                    showHeader = selectedSectionKey == null
+                ) {
+                    com.getter.ui.components.BackupSettingsPanel()
+                }
+            
+                }
+            }
+
             item(key = "sec_about_updates") {
                 if (selectedSectionKey == null || selectedSectionKey == "about_updates") {
                 val aboutSubtitle = when (appUpdateState) {
@@ -941,7 +821,7 @@ internal fun SettingsScreen(
                     else -> tr("Version {0}", BuildConfig.VERSION_NAME)
                 }
                 SettingsAccordionCard(
-                    title = tr("About & App Updates"),
+                    title = tr("App Updates"),
                     subtitle = aboutSubtitle,
                     icon = Icons.Default.SystemUpdate,
                     expanded = selectedSectionKey == "about_updates",
@@ -960,6 +840,8 @@ internal fun SettingsScreen(
             
                 }
             }
+
+
         }
     }
 }
@@ -1021,7 +903,6 @@ private fun SettingsAccordionCard(
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
