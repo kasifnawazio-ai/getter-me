@@ -88,7 +88,7 @@ val downloadGoogleSansFlexFont by tasks.registering {
         target.parentFile.mkdirs()
         if (!target.exists()) {
             val url = URL(
-                "https://raw.githubusercontent.com/googlefonts/googlesans-flex/main/documentation/demo-fonts/GoogleSansFlex%5BGRAD%2CROND%2Copsz%2Cslnt%2Cwdth%2Cwght%5D18B2.ttf"
+                "https://raw.githubusercontent.com/google/fonts/main/ofl/googlesansflex/GoogleSansFlex%5BROND%2Copsz%2Cslnt%2Cwdth%2Cwght%5D.ttf"
             )
             val connection = url.openConnection()
             connection.setConnectTimeout(20_000)
@@ -104,7 +104,7 @@ val downloadGoogleSansFlexFont by tasks.registering {
         digest.update("blob ${bytes.size}\u0000".toByteArray(Charsets.UTF_8))
         digest.update(bytes)
         val actualBlobSha = digest.digest().joinToString("") { "%02x".format(it) }
-        val expectedBlobSha = "5cd4ea8b90d124d93ebf58a9c72cf12ecaf0e267"
+        val expectedBlobSha = "1d8d8ae5a7c6d0e48312d2a0a478bad92caee73a"
         if (actualBlobSha != expectedBlobSha) {
             target.delete()
             throw GradleException("Google Sans Flex font checksum mismatch; expected pinned Git blob $expectedBlobSha, got $actualBlobSha")
