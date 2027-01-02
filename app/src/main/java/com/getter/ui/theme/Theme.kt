@@ -27,16 +27,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.getter.R
 
 /**
- * Google Sans Flex supplies the ROND, opsz, GRAD and wght axes.
- * Headings use a rounder, heavier instance; body copy stays less rounded for comfortable reading.
+ * Google Sans Flex variable font supplies the ROND, opsz, wdth and wght axes.
+ * Headings use a rounder instance; body copy stays less rounded for comfortable reading.
  * The font is fetched at build time from a pinned upstream Git blob and checksum-verified.
  */
 @OptIn(ExperimentalTextApi::class)
 private fun flexFont(
     weight: FontWeight,
     roundness: Float,
-    opticalSize: Float,
-    grade: Float = 0f
+    opticalSize: Float
 ) = Font(
     R.font.google_sans_flex,
     weight,
@@ -44,7 +43,7 @@ private fun flexFont(
         FontVariation.weight(weight),
         FontVariation.Setting("ROND", roundness),
         FontVariation.Setting("opsz", opticalSize),
-        FontVariation.Setting("GRAD", grade)
+        FontVariation.Setting("wdth", 100f)
     )
 )
 
@@ -58,10 +57,10 @@ private val BodyFontFamily = FontFamily(
 
 @OptIn(ExperimentalTextApi::class)
 private val ExpressiveFontFamily = FontFamily(
-    flexFont(FontWeight.Medium, 68f, 28f, 12f),
-    flexFont(FontWeight.SemiBold, 72f, 32f, 16f),
-    flexFont(FontWeight.Bold, 76f, 36f, 20f),
-    flexFont(FontWeight.ExtraBold, 80f, 48f, 24f)
+    flexFont(FontWeight.Medium, 68f, 28f),
+    flexFont(FontWeight.SemiBold, 72f, 32f),
+    flexFont(FontWeight.Bold, 76f, 36f),
+    flexFont(FontWeight.ExtraBold, 80f, 48f)
 )
 
 /** A single Material 3 type scale with expressive display typography and readable body text. */
