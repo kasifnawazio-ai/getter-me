@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
 import com.getter.ui.theme.AppThemeStyle
-import com.getter.ui.theme.ThemeChoice
 import com.getter.ui.theme.WallpaperColors
 
 /**
@@ -22,9 +21,8 @@ object AppIcon {
      * The icon that fits the chosen theme. With a light and a dark theme it is always the dark one's: some home
      * screens move an icon when it changes, so it must not change every evening.
      */
-    internal fun lookFor(context: Context, choice: ThemeChoice): IconLook {
+    internal fun lookFor(context: Context): IconLook {
         // Launcher icons use a stable dark variant so they do not change every time system brightness changes.
-        choice.active(phoneIsDark = true)
         return WallpaperColors.accent(context)
             ?.let { IconLook.closest(it, isDark = true) }
             ?: IconLook.of(AppThemeStyle.OBSIDIAN_OLED)
@@ -37,7 +35,7 @@ object AppIcon {
     fun sync(context: Context) {
         val wanted = if (UserPreferencesManager.appIconMatchesTheme.value) {
             entryFor(
-                lookFor(context, UserPreferencesManager.themeChoice.value)
+                lookFor(context)
             )
         } else {
             DEFAULT_ENTRY
