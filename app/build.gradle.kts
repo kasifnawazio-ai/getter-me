@@ -1,5 +1,4 @@
 import java.io.FileInputStream
-import HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -91,16 +90,11 @@ val downloadGoogleSansFlexFont by tasks.registering {
             val url = URL(
                 "https://raw.githubusercontent.com/googlefonts/googlesans-flex/main/documentation/demo-fonts/GoogleSansFlex%5BGRAD%2CROND%2Copsz%2Cslnt%2Cwdth%2Cwght%5D18B2.ttf"
             )
-            val connection = url.openConnection() as HttpURLConnection
-            connection.connectTimeout = 20_000
-            connection.readTimeout = 60_000
-            connection.instanceFollowRedirects = true
-            try {
-                connection.inputStream.use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
-            } finally {
-                connection.disconnect()
+            val connection = url.openConnection()
+            connection.setConnectTimeout(20_000)
+            connection.setReadTimeout(60_000)
+            connection.getInputStream().use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
             }
         }
 
