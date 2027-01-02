@@ -120,7 +120,7 @@ class BackupFileTest {
         val settings = JSONObject()
             .put(UserPreferencesManager.KEY_WIFI_ONLY, "yes")
             .put(UserPreferencesManager.KEY_MAX_THREADS, true)
-            .put(UserPreferencesManager.KEY_THEME_STYLE, 3)
+            .put(UserPreferencesManager.KEY_THEME_MODE, 3)
             .put(UserPreferencesManager.KEY_NERD_MODE, true)
             .put(UserPreferencesManager.KEY_DAILY_CELLULAR_USED_BYTES, 7)
             .put("something", "else")
