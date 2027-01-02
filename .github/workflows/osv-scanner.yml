@@ -1,0 +1,58 @@
+name: Dependency vulnerability scan
+
+on:
+  push:
+    branches: [redesign/settings-navigation]
+  pull_request:
+    branches: [redesign/settings-navigation]
+  schedule:
+    - cron: "45 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  resolve-gradle-dependencies:
+    name: Resolve release dependencies and create lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Resolve runtime dependencies and write Gradle lockfile
+        run: ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --write-locks --console=plain
+
+      - name: Verify generated lockfile
+        run: test -s app/gradle.lockfile
+
+      - name: Upload resolved dependency lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: osv-gradle-lockfile
+          path: app/gradle.lockfile
+          if-no-files-found: error
+          retention-days: 1
+
+  osv-scan:
+    name: OSV vulnerability scan
+    needs: resolve-gradle-dependencies
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.8.1
+    with:
+      download-artifact: osv-gradle-lockfile
+      scan-args: |-
+        --lockfile=gradle.lockfile
