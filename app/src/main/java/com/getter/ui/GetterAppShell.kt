@@ -122,7 +122,6 @@ import com.getter.ui.navigation.AppDestination
 import com.getter.ui.screens.BrowserNavigationRequest
 import com.getter.ui.screens.BrowserScreen
 import com.getter.ui.screens.DownloadsScreen
-import com.getter.ui.theme.AppFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -150,7 +149,6 @@ data class NotificationCancelRequest(val taskIds: List<String>)
 
 @Composable
 fun GetterAppShell(
-    fontChoice: AppFontFamily,
     incomingSharedRequest: PreFlightRequest?,
     onConsumeSharedRequest: () -> Unit,
     incomingCancelRequest: NotificationCancelRequest? = null,
@@ -667,7 +665,6 @@ fun GetterAppShell(
 
                 if (currentDestination == AppDestination.SETTINGS) {
                     SettingsTab(
-                        fontChoice = fontChoice,
                         isBatteryUnrestricted = isBatteryUnrestricted,
                         isDataUnrestricted = isDataUnrestricted,
                         canScheduleExactAlarms = canScheduleExactAlarms,
