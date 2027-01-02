@@ -18,6 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+# Keep this cache setup aligned with CI and pinned to an immutable Gradle Actions commit.
   verify-prerequisites:
     if: (github.ref_type == 'tag' && startsWith(github.ref_name, 'v')) || (github.ref_type == 'branch' && startsWith(github.ref_name, 'release/'))
     name: Verify exact-commit CI and security checks
