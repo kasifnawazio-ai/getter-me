@@ -1,0 +1,90 @@
+name: Gradle Configuration Cache experiment
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [redesign/settings-navigation]
+    paths:
+      - "app/build.gradle.kts"
+      - "app/src/**"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - "gradle.properties"
+      - ".github/workflows/gradle-configuration-cache-experiment.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gradle-configuration-cache-experiment-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  configuration-cache-experiment:
+    name: Test configuration cache on non-signing debug tasks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Experimental only: do not enable global Configuration Cache or apply it to signed release tasks.
+    continue-on-error: true
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+
+      # The Android toolchain creates this cache directory on first use.
+      # Pre-create it before Gradle fingerprints configuration inputs so the
+      # second invocation can reuse the Configuration Cache entry.
+      - name: Prepare Android user cache directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          ANDROID_CACHE_HOME="${ANDROID_USER_HOME:-$HOME/.config/.android}"
+          mkdir -p "$ANDROID_CACHE_HOME/cache"
+
+      - name: Run debug build and tests with configuration cache (first run)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew testDebugUnitTest compileDebugAndroidTestKotlin assembleDebug \
+            --configuration-cache \
+            --configuration-cache-problems=fail \
+            --profile \
+            --console=plain 2>&1 | tee "$RUNNER_TEMP/config-cache-first.log"
+
+      - name: Verify configuration cache reuse (second run)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew testDebugUnitTest compileDebugAndroidTestKotlin assembleDebug \
+            --configuration-cache \
+            --configuration-cache-problems=fail \
+            --profile \
+            --console=plain 2>&1 | tee "$RUNNER_TEMP/config-cache-second.log"
+
+          if ! grep -Fq "Reusing configuration cache." "$RUNNER_TEMP/config-cache-second.log"; then
+            echo "::error::Gradle did not report configuration-cache reuse on the second run."
+            exit 1
+          fi
+
+          echo "Configuration cache was reused for the non-signing debug build."
+
+      - name: Upload configuration-cache and build-profile reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-configuration-cache-experiment
+          path: |
+            build/reports/configuration-cache/
+            build/reports/profile/
+          if-no-files-found: ignore
+          retention-days: 7
