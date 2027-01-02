@@ -77,7 +77,47 @@ val isReleaseBuildRequested = gradle.startParameter.taskNames.any {
     it.contains("Release", ignoreCase = true) || it.contains("GitHubRelease", ignoreCase = true)
 }
 
+val expressiveFontResDirectory = layout.buildDirectory.dir("generated/expressive-font-res")
+val downloadGoogleSansFlexFont by tasks.registering {
+    val fontFile = expressiveFontResDirectory.map { it.file("font/google_sans_flex.ttf") }
+    outputs.file(fontFile)
+
+    doLast {
+        val target = fontFile.get().asFile
+        target.parentFile.mkdirs()
+        if (!target.exists()) {
+            val url = java.net.URL(
+                "https://raw.githubusercontent.com/googlefonts/googlesans-flex/main/documentation/demo-fonts/GoogleSansFlex%5BGRAD%2CROND%2Copsz%2Cslnt%2Cwdth%2Cwght%5D18B2.ttf"
+            )
+            val connection = url.openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 20_000
+            connection.readTimeout = 60_000
+            connection.instanceFollowRedirects = true
+            try {
+                connection.inputStream.use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+        // Verify the exact upstream Git blob, not just a mutable branch URL.
+        val bytes = target.readBytes()
+        val digest = MessageDigest.getInstance("SHA-1")
+        digest.update("blob ${bytes.size}\u0000".toByteArray(Charsets.UTF_8))
+        digest.update(bytes)
+        val actualBlobSha = digest.digest().joinToString("") { "%02x".format(it) }
+        val expectedBlobSha = "5cd4ea8b90d124d93ebf58a9c72cf12ecaf0e267"
+        if (actualBlobSha != expectedBlobSha) {
+            target.delete()
+            throw GradleException("Google Sans Flex font checksum mismatch; expected pinned Git blob $expectedBlobSha, got $actualBlobSha")
+        }
+    }
+}
+
 android {
+    sourceSets.getByName("main").res.srcDir(expressiveFontResDirectory)
     namespace = "com.getter"
     compileSdk = 35
 
@@ -89,6 +129,7 @@ android {
         versionName = "1.1.0-me.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        resourceConfigurations += listOf("en", "en-rIN")
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updateManifestUrl\"")
         buildConfigField("String", "GUMROAD_DONATE_URL", "\"$gumroadUrl\"")
         buildConfigField("String", "GUMROAD_PRODUCT_ID", "\"$gumroadProductId\"")
@@ -364,4 +405,9 @@ tasks.register("prepareGitHubRelease") {
         logger.lifecycle("GitHub release files are in ${outDir.absolutePath}")
         all.forEach { logger.lifecycle("  ${it.file.name}  ${mb(it.file)}  ${it.sha}") }
     }
+}
+
+// The generated font is embedded in the APK; no font download is performed at runtime.
+tasks.configureEach {
+    if (name == "preBuild") dependsOn(downloadGoogleSansFlexFont)
 }
