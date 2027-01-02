@@ -1,0 +1,45 @@
+name: One-time dependency verification bootstrap
+
+on:
+  pull_request:
+    branches: [redesign/settings-navigation]
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    if: github.event.pull_request.head.ref == 'chore/dependency-locking-and-verification'
+    name: Generate complete dependency verification metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: Resolve and build every CI variant while updating SHA-256 metadata
+        run: ./gradlew testDebugUnitTest compileDebugAndroidTestKotlin assembleDebug assembleRelease --write-locks --write-verification-metadata sha256 --console=plain
+
+      - name: Print complete generated files for review
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/gradle.lockfile
+          test -s gradle/verification-metadata.xml
+          echo "BEGIN_DEPENDENCY_LOCKFILE"
+          cat app/gradle.lockfile
+          echo "END_DEPENDENCY_LOCKFILE"
+          echo "BEGIN_DEPENDENCY_VERIFICATION_METADATA"
+          cat gradle/verification-metadata.xml
+          echo "END_DEPENDENCY_VERIFICATION_METADATA"
